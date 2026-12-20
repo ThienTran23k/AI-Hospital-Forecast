@@ -1,0 +1,10 @@
+# Hospital Forecasting System — development/testing dependencies
+# Cài vào venv bằng interpreter của venv (không dùng Python Store):
+#   "E:/Code/.venvs/hospital-forecasting-py312/Scripts/python.exe" -m pip install -r requirements-dev.txt
+# B1 (16/11/2026): pytest 9.2.0 cho platform_core/tests (B6-B13).
+# Dry-run PASS — resolver không đụng 14 package đã pin (packaging 26.3 dùng nguyên trạng).
+
+-r requirements.txt
+
+# --- development / testing ---
+pytest==9.2.0

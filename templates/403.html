@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Không có quyền — AI Hospital Forecasting</title>
+<!-- T1b: Auth Visual System — đồng bộ nhận diện dashboard.
+     Trang kết thúc TĨNH: chỉ điều hướng về dashboard — không tạo đường vượt quyền.
+     Contract giữ nguyên: render_template("403.html", missing=sorted(missing)) (rbac.py). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="/static/img/favicon.png">
+<link rel="stylesheet" href="/static/css/auth.css?v=20261121-t4">
+</head>
+<body class="auth-page">
+
+<div class="auth-card auth-card--wide">
+  <div class="auth-brand">
+    <span class="auth-brand-ico auth-brand-ico--danger" aria-hidden="true">🛡</span>
+    <span>
+      <span class="auth-brand-name">Không có quyền truy cập</span>
+      <span class="auth-brand-sub">Tài khoản của bạn thiếu quyền cho trang này</span>
+    </span>
+  </div>
+
+  <span class="code-badge">403 · forbidden</span>
+
+  <p style="font-size:12.5px;color:#d1d5db;margin-top:14px;line-height:1.55;">
+    Tài khoản của bạn đã đăng nhập nhưng không có quyền thực hiện thao tác này.
+    Nếu bạn cho rằng mình cần quyền, hãy liên hệ quản trị viên hệ thống.
+  </p>
+
+  {% if missing %}
+  <div class="perm-line">Thiếu quyền:
+    {% for code in missing %}<b>{{ code }}</b>{% if not loop.last %}, {% endif %}{% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="auth-actions">
+    <a class="btn-primary" href="/">← Về dashboard</a>
+  </div>
+</div>
+
+</body>
+</html>

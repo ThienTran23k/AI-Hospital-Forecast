@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản trị — AI Hospital Forecasting</title>
+<!-- T2: Admin UI dùng chung Design System với Dashboard.
+     Token lấy từ style.css (nguồn duy nhất); admin.css chỉ thêm layout admin.
+     KHÔNG có inline onclick — mọi sự kiện bind trong static/js/admin.js (khắc phục P2-3). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="/static/img/favicon.png">
+<link rel="stylesheet" href="/static/css/style.css?v=20261122-a4">
+<link rel="stylesheet" href="/static/css/admin.css?v=20261121-t8">
+<script src="/static/js/lucide.min.js?v=0.544.0"></script>
+</head>
+<body>
+<div class="admin-page">
+
+  <!-- HEADER -->
+  <header class="admin-header">
+    <div class="admin-header-left">
+      <span class="admin-header-ico" aria-hidden="true"><i data-lucide="shield"></i></span>
+      <div>
+        <h1>Quản trị hệ thống</h1>
+        <div class="admin-header-sub">AI Hospital Forecasting · Người dùng, vai trò và audit</div>
+      </div>
+    </div>
+    <a class="admin-back-link" href="/"><i data-lucide="arrow-left"></i> Về dashboard</a>
+  </header>
+
+  <!-- TABS -->
+  <nav class="admin-tabs" role="tablist" aria-label="Khu vực quản trị">
+    <button class="admin-tab" role="tab" id="tab-users" aria-selected="true" data-tab="users"><i data-lucide="users"></i>Người dùng</button>
+    <button class="admin-tab" role="tab" id="tab-roles" aria-selected="false" data-tab="roles"><i data-lucide="key-round"></i>Vai trò &amp; quyền</button>
+    <button class="admin-tab" role="tab" id="tab-audit" aria-selected="false" data-tab="audit"><i data-lucide="scroll-text"></i>Audit log</button>
+  </nav>
+
+  <main>
+    <!-- Tab 1: Users -->
+    <section id="panel-users" role="tabpanel" aria-labelledby="tab-users">
+      <div class="admin-panel">
+        <div class="admin-toolbar">
+          <input class="admin-input" id="user-search" type="search" placeholder="Tìm username / tên / email…" style="min-width:240px">
+          <select class="admin-select" id="user-status-filter" aria-label="Lọc trạng thái">
+            <option value="">Mọi trạng thái</option>
+            <option value="active">Active</option>
+            <option value="pending_activation">Chờ kích hoạt</option>
+            <option value="disabled">Disabled</option>
+            <option value="locked">Locked</option>
+          </select>
+          <button class="btn-act" id="btn-user-search">Tìm kiếm</button>
+          <span class="spacer"></span>
+          <button class="btn-act" id="btn-open-import-users"><i data-lucide="file-spreadsheet"></i>Import hàng loạt</button>
+          <button class="btn-act primary" id="btn-open-create-user">+ Tạo người dùng</button>
+        </div>
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead><tr>
+              <th>Username</th><th>Tên hiển thị</th><th>Email</th><th>Trạng thái</th>
+              <th>Vai trò</th><th>Đăng nhập cuối</th><th style="text-align:right">Thao tác</th>
+            </tr></thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+        <div class="admin-pager">
+          <button class="btn-act" id="users-prev">← Trước</button>
+          <span id="users-pageinfo"></span>
+          <button class="btn-act" id="users-next">Sau →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Roles & Permissions (read-only matrix) -->
+    <section id="panel-roles" role="tabpanel" aria-labelledby="tab-roles" hidden>
+      <div class="admin-panel">
+        <p class="admin-panel-note">Ma trận 5 vai trò × 14 quyền (chỉ đọc — catalog cố định GĐ2). Cuộn ngang trong khung khi hẹp.</p>
+        <div class="table-wrap">
+          <table class="admin-table" id="matrix-table"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Audit Logs -->
+    <section id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" hidden>
+      <div class="admin-panel">
+        <div class="admin-toolbar">
+          <span class="filter-label">Lọc</span>
+          <input class="admin-input" id="audit-action" type="search" placeholder="action chính xác (vd: user.create)" style="min-width:200px">
+          <select class="admin-select" id="audit-result" aria-label="Lọc kết quả">
+            <option value="">Mọi kết quả</option>
+            <option value="success">success</option>
+            <option value="failure">failure</option>
+            <option value="denied">denied</option>
+          </select>
+          <input class="admin-input" id="audit-actor" type="number" placeholder="actor_id" style="width:100px">
+          <input class="admin-input" id="audit-from" type="date" title="Từ ngày">
+          <input class="admin-input" id="audit-to" type="date" title="Đến ngày">
+          <button class="btn-act" id="btn-audit-filter">Lọc</button>
+        </div>
+        <div class="table-wrap">
+          <table class="admin-table">
+            <thead><tr>
+              <th>Thời điểm</th><th>Actor</th><th>Action</th><th>Đối tượng</th>
+              <th>Kết quả</th><th>Chi tiết</th>
+            </tr></thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+        <div class="admin-pager">
+          <button class="btn-act" id="audit-prev">← Trước</button>
+          <span id="audit-pageinfo"></span>
+          <button class="btn-act" id="audit-next">Sau →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Dialog: tạo user (T6 — pending_activation + invitation link) -->
+<dialog id="user-create-dialog" class="admin-dialog">
+  <h3>Tạo người dùng</h3>
+  <p class="dlg-hint">Tài khoản mới ở trạng thái "Chờ kích hoạt" (pending_activation).
+    Sau khi tạo, hệ thống sinh liên kết kích hoạt một-lần — bạn sao chép và chuyển cho
+    người dùng qua kênh riêng (Manual Delivery, không email tự động).</p>
+  <form id="user-create-form" novalidate>
+    <label for="uc-username">Username</label>
+    <input class="admin-input" id="uc-username" required autocomplete="off">
+    <label for="uc-display">Tên hiển thị (tùy chọn)</label>
+    <input class="admin-input" id="uc-display" autocomplete="off">
+    <label for="uc-email">Email (tùy chọn)</label>
+    <input class="admin-input" id="uc-email" type="email" autocomplete="off">
+    <fieldset><legend>Vai trò (ít nhất 1)</legend><div id="uc-roles"></div></fieldset>
+    <div id="uc-error" class="error-text" hidden></div>
+    <div class="form-actions">
+      <button type="button" class="btn-act" data-close-dialog="user-create-dialog">Hủy</button>
+      <button type="submit" class="btn-act primary">Tạo</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Dialog: liên kết kích hoạt (T6 — hiện MỘT lần, dùng chung cho create/resend/re-invite) -->
+<dialog id="invitation-dialog" class="admin-dialog">
+  <h3>Liên kết kích hoạt tài khoản</h3>
+  <p class="dlg-hint">Chỉ hiển thị ĐÚNG MỘT LẦN này — đóng dialog hoặc tải lại trang sẽ không
+    xem lại được (phải Gửi lại lời mời để sinh liên kết mới). Liên kết hết hạn sau 24 giờ,
+    dùng một lần. Liên kết local (127.0.0.1) chỉ mở được trên chính máy đang chạy ứng dụng —
+    chuyển cho người dùng qua kênh riêng (không email tự động).</p>
+  <div id="invitation-url-box" class="one-time-url"></div>
+  <div class="form-actions">
+    <button type="button" class="btn-act primary" id="btn-copy-invitation">Sao chép liên kết</button>
+    <button type="button" class="btn-act" data-close-dialog="invitation-dialog">Đã lưu — Đóng</button>
+  </div>
+</dialog>
+
+<!-- Dialog: sửa user -->
+<dialog id="user-edit-dialog" class="admin-dialog">
+  <h3>Sửa người dùng <span id="ue-username" class="dlg-sub"></span></h3>
+  <form id="user-edit-form" novalidate>
+    <label for="ue-display">Tên hiển thị</label>
+    <input class="admin-input" id="ue-display" autocomplete="off">
+    <label for="ue-email">Email</label>
+    <input class="admin-input" id="ue-email" type="email" autocomplete="off">
+    <div id="ue-error" class="error-text" hidden></div>
+    <div class="form-actions">
+      <button type="button" class="btn-act" data-close-dialog="user-edit-dialog">Hủy</button>
+      <button type="submit" class="btn-act primary">Lưu</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Dialog: roles -->
+<dialog id="user-roles-dialog" class="admin-dialog">
+  <h3>Vai trò của <span id="ur-username" class="dlg-sub"></span></h3>
+  <p class="dlg-hint">Thay thế nguyên khối. Cảnh báo: data_operator × model_approver bị chặn SoD
+    trừ khi có system_admin.</p>
+  <fieldset><div id="ur-roles"></div></fieldset>
+  <div id="ur-error" class="error-text" hidden></div>
+  <div class="form-actions">
+    <button type="button" class="btn-act" data-close-dialog="user-roles-dialog">Hủy</button>
+    <button type="button" class="btn-act primary" id="btn-submit-roles">Lưu vai trò</button>
+  </div>
+</dialog>
+
+<!-- Dialog: sessions -->
+<dialog id="user-sessions-dialog" class="admin-dialog">
+  <h3>Phiên của <span id="us-username" class="dlg-sub"></span></h3>
+  <div style="max-height:320px; overflow:auto;">
+    <table class="admin-table"><thead><tr><th>Loại</th><th>Tạo lúc</th><th>Seen cuối</th><th>IP</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody id="us-tbody"></tbody></table>
+  </div>
+  <div id="us-error" class="error-text" hidden></div>
+  <div class="form-actions">
+    <button type="button" class="btn-act danger" id="btn-revoke-all-sessions">Thu hồi TẤT CẢ</button>
+    <button type="button" class="btn-act" data-close-dialog="user-sessions-dialog">Đóng</button>
+  </div>
+</dialog>
+
+<!-- Dialog: reset token (hiện MỘT lần) -->
+<dialog id="user-reset-dialog" class="admin-dialog">
+  <h3>Liên kết đặt lại mật khẩu</h3>
+  <p class="dlg-hint">Chỉ hiển thị ĐÚNG MỘT LẦN này. Sao chép và gửi cho người dùng qua kênh riêng
+    (không qua email). Token hết hạn sau 30 phút, dùng một lần.</p>
+  <div id="reset-url-box" class="one-time-url"></div>
+  <div class="form-actions">
+    <button type="button" class="btn-act" data-close-dialog="user-reset-dialog">Đã sao chép — Đóng</button>
+  </div>
+</dialog>
+
+<!-- Dialog: audit detail (mở rộng JSON) -->
+<dialog id="audit-detail-dialog" class="admin-dialog">
+  <h3>Chi tiết audit <span id="ad-meta" class="dlg-sub"></span></h3>
+  <pre id="audit-detail-full" class="detail-full"></pre>
+  <div class="form-actions">
+    <button type="button" class="btn-act" data-close-dialog="audit-detail-dialog">Đóng</button>
+  </div>
+</dialog>
+
+<!-- Dialog: import hàng loạt (T8 — preview no-write + confirm atomic + link một-lần) -->
+<dialog id="user-import-dialog" class="admin-dialog admin-dialog-wide">
+  <h3>Import người dùng hàng loạt</h3>
+  <p class="dlg-hint">Upload file CSV/XLSX theo mẫu (tối đa 5 MB, 500 dòng) — hệ thống xem trước,
+    báo lỗi theo từng dòng; import chỉ chạy khi <strong>toàn bộ dòng hợp lệ</strong> và được thực
+    hiện nguyên khối (một dòng lỗi = không tạo gì). Tài khoản mới ở trạng thái "Chờ kích hoạt",
+    không nhập mật khẩu trong file — mỗi người dùng nhận một liên kết kích hoạt riêng để bạn sao
+    chép và chuyển qua kênh riêng. system_admin không thể tạo qua import.</p>
+  <div class="import-steps">
+    <div class="import-step-row">
+      <button type="button" class="btn-act" id="btn-download-template"><i data-lucide="download"></i>Tải file mẫu (CSV)</button>
+      <label class="btn-act import-file-label" for="import-file-input"><i data-lucide="upload"></i>Chọn file CSV/XLSX</label>
+      <input type="file" id="import-file-input" accept=".csv,.xlsx" hidden>
+      <span id="import-file-name" class="import-file-name td-muted">Chưa chọn file</span>
+    </div>
+  </div>
+  <div id="import-error" class="error-text" hidden></div>
+  <div id="import-summary" class="import-summary" hidden></div>
+  <div class="table-wrap import-preview-wrap" id="import-preview-wrap" hidden>
+    <table class="admin-table import-table" id="import-preview-table"></table>
+  </div>
+  <div id="import-result-wrap" hidden>
+    <p class="dlg-hint import-result-hint">Liên kết kích hoạt hiển thị <strong>ĐÚNG MỘT LẦN</strong> —
+      đóng dialog hoặc tải lại trang sẽ không xem lại được (người dùng nào bị mất link, dùng
+      "Gửi lại lời mời" trong bảng người dùng để sinh liên kết mới). Liên kết hết hạn sau 24 giờ.</p>
+    <div class="import-result-actions">
+      <button type="button" class="btn-act" id="btn-import-copy-all"><i data-lucide="clipboard-list"></i>Sao chép tất cả</button>
+      <button type="button" class="btn-act" id="btn-import-export"><i data-lucide="file-down"></i>Xuất file phân phối (Excel)</button>
+    </div>
+    <div class="table-wrap import-preview-wrap">
+      <table class="admin-table" id="import-result-table"></table>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="button" class="btn-act" data-close-dialog="user-import-dialog" id="btn-import-close">Đóng</button>
+    <button type="button" class="btn-act" id="btn-import-reset" hidden>Chọn file khác</button>
+    <button type="button" class="btn-act" id="btn-import-confirm" disabled>Import</button>
+  </div>
+</dialog>
+
+<div class="app-toast-region" id="app-toast-region"></div>
+
+<!-- script.js trước admin.js: cần window.apiFetch (CSRF tự động) -->
+<script src="/static/js/script.js?v=20261120-t3d"></script>
+<script src="/static/js/admin.js?v=20261121-t8"></script>
+</body>
+</html>

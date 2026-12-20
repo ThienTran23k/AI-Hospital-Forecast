@@ -1,0 +1,22 @@
+# Hospital Forecasting System — pinned requirements
+# Môi trường: venv riêng E:\Code\.venvs\hospital-forecasting-py312 (Python 3.12.10 Store, include-system-site-packages=false)
+# Cài bằng interpreter của venv: python -m pip install -r requirements.txt
+# B1 (15/11/2026): 8 package nền tảng giữ đúng version đã xác minh khi app đang chạy; 6 package GĐ2 = version resolver chọn khi cài venv (dry-run PASS, pip check sạch).
+
+# --- 8 package nền tảng (không nâng) ---
+Flask==3.1.1
+pandas==2.3.0
+numpy==2.3.0
+xgboost==3.2.0
+scikit-learn==1.8.0
+holidays==0.97
+openpyxl==3.1.5
+argon2-cffi==25.1.0
+
+# --- 6 package Giai đoạn 2 (platform) ---
+Flask-SQLAlchemy==3.1.1
+SQLAlchemy==2.1.8
+Flask-Migrate==4.1.0
+psycopg2-binary==2.9.13
+python-dotenv==1.2.4
+Flask-Limiter==4.1.1

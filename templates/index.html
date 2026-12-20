@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Hospital Forecasting</title>
+    
+    <!-- Google Fonts: Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- ApexCharts v3.54.1 + Lucide v0.544.0 — bản vendor offline tại static/js/
+         (đồng bộ phiên bản với mobile/www/vendor/; dashboard không còn phụ thuộc CDN) -->
+    <script src="/static/js/apexcharts.min.js?v=3.54.1"></script>
+
+    <!-- Lucide Icons -->
+    <script src="/static/js/lucide.min.js?v=0.544.0"></script>
+    
+    <!--Favicon-->
+    <link rel="icon" type="image/png" href="/static/img/favicon.png">
+
+    <!-- Liên kết đến file CSS -->
+    <link rel="stylesheet" href="/static/css/style.css?v=20261122-a4">
+    <style>
+        .selected-date-indicator {
+            display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+            margin: 10px 4px 4px; padding: 9px 12px;
+            border: 1px solid rgba(251, 191, 36, .42); border-radius: 10px;
+            background: rgba(245, 158, 11, .08); color: #fde68a;
+            font-size: 12px;
+        }
+        .selected-date-indicator[hidden] { display: none !important; }
+        .selected-date-indicator-dot {
+            display: inline-block; flex: 0 0 9px; width: 9px; height: 9px;
+            border-radius: 50%; background: #fbbf24;
+            box-shadow: 0 0 0 4px rgba(251, 191, 36, .16);
+        }
+        #clear-selected-dashboard-date { margin-left: auto; padding: 5px 9px; font-size: 10px; }
+        #calendar-cells-container .calendar-cell.is-selected-date {
+            position: relative; z-index: 2;
+            outline: 3px solid #fbbf24 !important; outline-offset: 2px;
+            box-shadow: 0 0 0 5px rgba(251, 191, 36, .22), 0 8px 20px rgba(0, 0, 0, .24);
+            transform: translateY(-2px) scale(1.025);
+        }
+        /* Mini-task: marker "Hôm nay" — viền xanh + nền nhẹ, KHÔNG đè màu tải khám
+           (cell-green/yellow/red giữ nguyên nền; riêng ô hôm nay phủ 1 lớp xanh 8%).
+           Trùng ngày được chọn → vàng is-selected-date thắng (outline !important). */
+        #calendar-cells-container .calendar-cell.is-today {
+            outline: 2px solid #60a5fa;
+            outline-offset: 1px;
+            box-shadow: inset 0 0 0 9999px rgba(59, 130, 246, .08);
+        }
+        #calendar-cells-container .calendar-cell .today-badge {
+            position: absolute; top: 4px; right: 4px;
+            padding: 1px 5px; border-radius: 999px;
+            background: rgba(59, 130, 246, .92); color: #fff;
+            font-size: 8.5px; font-weight: 700; letter-spacing: .3px; line-height: 1.5;
+            pointer-events: none; /* không che tooltip/không cản click */
+        }
+        @media (max-width: 640px) {
+            #calendar-cells-container .calendar-cell .today-badge {
+                font-size: 7.5px; padding: 1px 3px; top: 3px; right: 3px;
+            }
+        }
+        #calendar-cells-container .calendar-cell[role="button"] { cursor: pointer; }
+        #calendar-cells-container .calendar-cell[role="button"]:focus-visible {
+            outline: 2px solid #93c5fd; outline-offset: 3px;
+        }
+        .kpi-high-load-trigger { cursor: pointer; }
+        .kpi-high-load-trigger:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+        #high-load-days-dialog {
+            width: min(1040px, calc(100vw - 28px));
+            max-width: calc(100vw - 28px);
+            max-height: min(86vh, 820px);
+            padding: 0;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 16px;
+            background: #111827;
+            color: #e5e7eb;
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+        }
+        #high-load-days-dialog::backdrop { background: rgba(2, 6, 23, 0.76); backdrop-filter: blur(3px); }
+        .high-load-dialog-shell { padding: 20px; }
+        .high-load-dialog-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+        .high-load-dialog-header h3 { margin:0; font-size:18px; color:#f9fafb; }
+        .high-load-dialog-header p { margin:6px 0 0; font-size:12px; line-height:1.5; color:#9ca3af; }
+        .high-load-dialog-summary { display:flex; gap:12px; flex-wrap:wrap; margin:16px 0 10px; }
+        .high-load-summary-box { min-width:180px; padding:11px 14px; border:1px solid rgba(148,163,184,.18); border-radius:10px; background:rgba(30,41,59,.68); }
+        .high-load-summary-box span { display:block; font-size:11px; color:#9ca3af; }
+        .high-load-summary-box strong { display:block; margin-top:4px; font-size:19px; color:#f9fafb; }
+        .high-load-dialog-note { margin:10px 0 12px; color:#9ca3af; font-size:11px; line-height:1.55; }
+        .high-load-table-wrap { max-height:52vh; overflow:auto; border:1px solid rgba(148,163,184,.2); border-radius:10px; }
+        .high-load-dialog-table { width:100%; min-width:760px; border-collapse:collapse; font-size:12px; }
+        .high-load-dialog-table th { position:sticky; top:0; z-index:1; padding:10px; text-align:left; white-space:nowrap; background:#1f2937; color:#cbd5e1; }
+        .high-load-dialog-table td { padding:10px; border-top:1px solid rgba(148,163,184,.12); white-space:nowrap; }
+        .high-load-dialog-table tbody tr:hover { background:rgba(59,130,246,.08); }
+        .high-load-source-badge { display:inline-block; padding:3px 7px; border-radius:999px; font-size:10px; font-weight:700; }
+        .high-load-source-badge.source-actual { background:rgba(16,185,129,.14); color:#6ee7b7; }
+        .high-load-source-badge.source-forecast { background:rgba(59,130,246,.14); color:#93c5fd; }
+        .high-load-source-badge.source-fallback { background:rgba(245,158,11,.14); color:#fcd34d; }
+        .high-load-view-button { padding:5px 9px; font-size:10px; white-space:nowrap; }
+        #high-load-days-empty { padding:26px 12px; text-align:center; color:#9ca3af; font-size:13px; }
+        .high-load-dialog-footer { display:flex; justify-content:flex-end; margin-top:14px; }
+        @media (max-width: 640px) {
+            .high-load-dialog-shell { padding:14px; }
+            .high-load-dialog-header h3 { font-size:16px; }
+            .high-load-summary-box { min-width:calc(50% - 6px); flex:1; }
+        }
+    
+        .upload-quality-panel { border:1px solid var(--border-color); border-radius:var(--radius-md); padding:14px; background:rgba(15,23,42,.62); }
+        .upload-quality-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+        .upload-quality-grid > div { background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.07); border-radius:8px; padding:9px; min-width:0; }
+        .upload-quality-grid span { display:block; color:var(--text-muted); font-size:10px; margin-bottom:4px; }
+        .upload-quality-grid strong { display:block; color:var(--text-main); font-size:12px; overflow-wrap:anywhere; }
+        .upload-quality-subnote { color:var(--text-muted); font-size:10px; margin:10px 0 0; }
+        #upload-validation-warnings { color:var(--text-muted); font-size:11px; line-height:1.55; }
+        #upload-validation-warnings ul { padding-left:18px; margin:7px 0; }
+        #upload-validation-warnings li { margin:4px 0; }
+        .upload-quality-errors { color:#fca5a5; }
+        @media (max-width: 760px) { .upload-quality-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+        #upload-retrain-dialog {
+            width:min(620px, calc(100vw - 28px)); max-width:calc(100vw - 28px);
+            max-height:min(88vh, 760px); padding:0; overflow:auto;
+            border:1px solid rgba(148,163,184,.28); border-radius:18px;
+            background:#111827; color:#e5e7eb;
+            box-shadow:0 28px 90px rgba(0,0,0,.58);
+        }
+        #upload-retrain-dialog::backdrop { background:rgba(2,6,23,.78); backdrop-filter:blur(4px); }
+        .upload-confirm-shell { padding:22px; }
+        .upload-confirm-head { display:flex; align-items:flex-start; gap:13px; }
+        .upload-confirm-icon { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; border-radius:12px; background:rgba(59,130,246,.15); color:#93c5fd; }
+        .upload-confirm-head h3 { margin:0; color:#f9fafb; font-size:18px; }
+        .upload-confirm-head p { margin:6px 0 0; color:#9ca3af; font-size:12px; line-height:1.5; }
+        .upload-confirm-impact { display:flex; gap:10px; align-items:flex-start; margin:17px 0 13px; padding:12px; border:1px solid rgba(245,158,11,.28); border-radius:11px; background:rgba(245,158,11,.08); color:#fcd34d; font-size:12px; line-height:1.55; }
+        .upload-confirm-impact strong { color:#fde68a; }
+        .upload-confirm-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+        .upload-confirm-summary > div { min-width:0; padding:10px 11px; border:1px solid rgba(148,163,184,.16); border-radius:9px; background:rgba(30,41,59,.58); }
+        .upload-confirm-summary span { display:block; color:#9ca3af; font-size:10px; margin-bottom:4px; }
+        .upload-confirm-summary strong { display:block; color:#f9fafb; font-size:12px; overflow-wrap:anywhere; }
+
+        .upload-confirm-warnings { margin-top:13px; padding:11px 13px; border:1px solid rgba(245,158,11,.24); border-radius:10px; background:rgba(245,158,11,.055); color:#d1d5db; font-size:11px; line-height:1.55; }
+        .upload-confirm-warnings-title { margin-bottom:5px; color:#fcd34d; font-weight:700; font-size:11px; }
+        .upload-confirm-warnings ul { margin:5px 0 0; padding-left:18px; }
+        .upload-confirm-warnings li { margin:4px 0; }
+        .upload-conflict-resolution { margin-top:13px; padding:13px; border:1px solid rgba(245,158,11,.3); border-radius:11px; background:rgba(245,158,11,.07); }
+        .upload-conflict-title { display:flex; align-items:center; gap:8px; color:#fbbf24; font-size:12px; font-weight:750; }
+        .upload-conflict-title svg, .upload-conflict-no-conflict svg { width:16px; height:16px; flex:0 0 16px; }
+        .upload-conflict-note { margin:6px 0 9px; color:#cbd5e1; font-size:10px; line-height:1.5; }
+        .upload-conflict-table-wrap { overflow-x:auto; margin:8px 0 10px; border:1px solid rgba(148,163,184,.16); border-radius:8px; }
+        .upload-conflict-table { width:100%; border-collapse:collapse; white-space:nowrap; font-size:10px; }
+        .upload-conflict-table th, .upload-conflict-table td { padding:7px 9px; border-bottom:1px solid rgba(148,163,184,.12); text-align:right; }
+        .upload-conflict-table th:first-child, .upload-conflict-table td:first-child { text-align:left; }
+        .upload-conflict-table th { color:#94a3b8; font-weight:650; background:rgba(15,23,42,.5); }
+        .upload-conflict-table td { color:#e5e7eb; font-variant-numeric:tabular-nums; }
+        .upload-conflict-option { display:flex; align-items:flex-start; gap:9px; padding:10px; margin-top:8px; border:1px solid rgba(148,163,184,.2); border-radius:9px; background:rgba(15,23,42,.52); cursor:pointer; }
+        .upload-conflict-option:has(input:checked) { border-color:rgba(59,130,246,.68); background:rgba(59,130,246,.1); }
+        .upload-conflict-option input { flex:0 0 auto; margin:2px 0 0; accent-color:#3b82f6; }
+        .upload-conflict-option strong { display:block; color:#e5e7eb; font-size:11px; }
+        .upload-conflict-option small { display:block; margin-top:3px; color:#9ca3af; font-size:10px; line-height:1.45; }
+        .upload-conflict-no-conflict { display:flex; align-items:center; gap:8px; color:#6ee7b7; font-size:11px; }
+        .upload-quality-nochange { color:#93c5fd; font-size:11px; line-height:1.5; }
+        .upload-confirm-checks { display:grid; gap:9px; margin-top:16px; }
+        .upload-confirm-check { display:flex; align-items:flex-start; gap:10px; padding:11px 12px; border:1px solid rgba(148,163,184,.2); border-radius:10px; background:rgba(15,23,42,.55); cursor:pointer; }
+        .upload-confirm-check input { flex:0 0 auto; margin:2px 0 0; accent-color:#3b82f6; }
+        .upload-confirm-check strong { display:block; color:#e5e7eb; font-size:12px; }
+        .upload-confirm-check small { display:block; margin-top:3px; color:#9ca3af; font-size:11px; line-height:1.5; }
+        .upload-confirm-actions { display:flex; justify-content:flex-end; gap:9px; flex-wrap:wrap; margin-top:18px; }
+        #upload-confirm-submit:disabled { opacity:.45; cursor:not-allowed; }
+        .upload-confirm-spinner { width:14px; height:14px; vertical-align:middle; animation:uploadConfirmSpin 1s linear infinite; }
+        @keyframes uploadConfirmSpin { to { transform:rotate(360deg); } }
+        @media (max-width:520px) {
+            .upload-confirm-shell { padding:16px; }
+            .upload-confirm-summary { grid-template-columns:1fr 1fr; }
+            .upload-confirm-head h3 { font-size:16px; }
+        }
+
+
+        /* Import Log detail dialog */
+        #import-log-detail-dialog {
+            position:fixed; inset:0; margin:auto; width:min(760px,calc(100vw - 28px));
+            max-width:calc(100vw - 28px); max-height:min(84vh,calc(100dvh - 28px));
+            overflow:auto; padding:0; border:1px solid rgba(148,163,184,.26); border-radius:16px;
+            background:#111827; color:#e5e7eb; box-shadow:0 28px 90px rgba(0,0,0,.58);
+        }
+        #import-log-detail-dialog::backdrop { background:rgba(2,6,23,.78); backdrop-filter:blur(4px); }
+        .import-log-dialog-shell { padding:20px; }
+        .import-log-dialog-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+        .import-log-dialog-head h3 { margin:0; color:#f8fafc; font-size:17px; }
+        .import-log-dialog-head p { margin:5px 0 0; color:#9ca3af; font-size:11px; line-height:1.5; }
+        .import-log-detail-body { margin-top:15px; }
+        .import-log-detail-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+        .import-log-detail-grid > div { padding:10px; border:1px solid rgba(148,163,184,.15); border-radius:9px; background:rgba(30,41,59,.5); min-width:0; }
+        .import-log-detail-grid span { display:block; color:#94a3b8; font-size:10px; margin-bottom:4px; }
+        .import-log-detail-grid strong { color:#f8fafc; font-size:12px; overflow-wrap:anywhere; }
+        .import-log-detail-table-wrap { overflow-x:auto; margin-top:13px; border:1px solid rgba(148,163,184,.16); border-radius:9px; }
+        .import-log-detail-table { width:100%; border-collapse:collapse; white-space:nowrap; font-size:10px; }
+        .import-log-detail-table th,.import-log-detail-table td { padding:8px 9px; border-bottom:1px solid rgba(148,163,184,.12); text-align:right; }
+        .import-log-detail-table th:first-child,.import-log-detail-table td:first-child { text-align:left; }
+        .import-log-detail-table th { color:#94a3b8; background:rgba(15,23,42,.6); }
+        .import-log-dialog-actions { display:flex; justify-content:flex-end; margin-top:16px; }
+        @media(max-width:600px) { .import-log-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .import-log-dialog-shell { padding:15px; } }
+
+        /* Unified dashboard notifications */
+        .app-toast-region {
+            position:fixed; right:22px; bottom:22px; z-index:30000;
+            display:grid; gap:10px; width:min(390px, calc(100vw - 28px));
+            pointer-events:none;
+        }
+        .app-toast {
+            display:flex; align-items:flex-start; gap:11px; padding:13px 12px;
+            border:1px solid rgba(148,163,184,.24); border-left:3px solid #60a5fa;
+            border-radius:13px; background:rgba(15,23,42,.97); color:#e5e7eb;
+            box-shadow:0 16px 42px rgba(0,0,0,.34); backdrop-filter:blur(14px);
+            opacity:0; transform:translateY(10px); transition:opacity .18s ease, transform .18s ease;
+            pointer-events:auto;
+        }
+        .app-toast.is-visible { opacity:1; transform:translateY(0); }
+        .app-toast-icon { display:grid; place-items:center; flex:0 0 30px; width:30px; height:30px; border-radius:9px; background:rgba(59,130,246,.14); color:#93c5fd; }
+        .app-toast-icon svg { width:17px; height:17px; }
+        .app-toast-content { flex:1; min-width:0; }
+        .app-toast-content strong { display:block; color:#f8fafc; font-size:12px; font-weight:700; }
+        .app-toast-content p { margin:4px 0 0; color:#cbd5e1; font-size:11px; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
+        .app-toast-close { flex:0 0 24px; display:grid; place-items:center; width:24px; height:24px; padding:0; border:0; border-radius:7px; background:transparent; color:#94a3b8; cursor:pointer; }
+        .app-toast-close:hover { background:rgba(148,163,184,.12); color:#fff; }
+        .app-toast-close svg { width:14px; height:14px; }
+        .app-toast-success { border-left-color:#34d399; }
+        .app-toast-success .app-toast-icon { color:#6ee7b7; background:rgba(16,185,129,.14); }
+        .app-toast-error { border-left-color:#f87171; }
+        .app-toast-error .app-toast-icon { color:#fca5a5; background:rgba(239,68,68,.14); }
+        .app-toast-warning { border-left-color:#fbbf24; }
+        .app-toast-warning .app-toast-icon { color:#fcd34d; background:rgba(245,158,11,.14); }
+        #app-action-confirm-dialog {
+            /* Explicit viewport centering: do not rely on browser default dialog margins. */
+            position:fixed; inset:0; margin:auto;
+            width:min(480px, calc(100vw - 28px)); max-width:calc(100vw - 28px);
+            max-height:min( min(82vh, 720px), calc(100dvh - 28px) ); overflow:auto;
+            padding:0; border:1px solid rgba(148,163,184,.28); border-radius:17px;
+            background:#111827; color:#e5e7eb; box-shadow:0 28px 90px rgba(0,0,0,.58);
+        }
+        #app-action-confirm-dialog::backdrop { background:rgba(2,6,23,.78); backdrop-filter:blur(4px); }
+        .app-action-confirm-shell { padding:21px; }
+        .app-action-confirm-heading { display:flex; align-items:flex-start; gap:12px; }
+        .app-action-confirm-icon { display:grid; place-items:center; flex:0 0 40px; width:40px; height:40px; border-radius:11px; background:rgba(59,130,246,.14); color:#93c5fd; }
+        .app-action-confirm-heading h3 { margin:0; color:#f8fafc; font-size:17px; }
+        .app-action-confirm-message { margin:14px 0 0; color:#e2e8f0; font-size:13px; line-height:1.55; }
+        .app-action-confirm-detail { margin:9px 0 0; padding:10px 11px; border:1px solid rgba(148,163,184,.16); border-radius:9px; background:rgba(30,41,59,.54); color:#9ca3af; font-size:11px; line-height:1.55; }
+        .app-action-confirm-detail[hidden] { display:none; }
+        .app-action-confirm-actions { display:flex; justify-content:flex-end; gap:9px; flex-wrap:wrap; margin-top:18px; }
+        #app-action-confirm-accept.is-danger { background:#b91c1c !important; border-color:#dc2626 !important; color:#fff !important; }
+        #app-action-confirm-accept.is-danger:hover { background:#991b1b !important; }
+        @media (max-width:520px) {
+            .app-toast-region { right:14px; bottom:14px; width:calc(100vw - 28px); }
+            .app-action-confirm-shell { padding:16px; }
+            .app-action-confirm-heading h3 { font-size:15px; }
+        }
+
+</style>
+</head>
+<body>
+    <div class="container">
+        
+        <!-- HEADER BAR -->
+        <header class="header-bar">
+            <div class="header-left">
+                <h1><i data-lucide="activity" style="color: #60a5fa;"></i> AI Hospital Forecasting System</h1>
+                <p>Hệ thống AI dự báo số lượng bệnh nhân</p>
+            </div>
+            <div class="header-right">
+                <!-- GĐ3 C8 (D-50): link trang quản trị — chỉ hiện với user.manage -->
+                <a id="admin-nav-link" href="/admin" hidden
+                   style="align-items:center; gap:6px; padding:8px 14px; border:1px solid #374151; border-radius:8px; color:#93c5fd; font-size:12px; text-decoration:none; font-weight:600;">
+                    <i data-lucide="shield" style="width:13px;height:13px;"></i> Quản trị</a>
+                <!-- T3 — Self-service account UI: chip + menu (ẩn khi chưa đăng nhập;
+                     hiển thị do script.js sau bootstrapAuth; không đụng các badge-info) -->
+                <div class="account-wrap" id="account-wrap" hidden>
+                    <button type="button" class="account-chip" id="account-chip"
+                            aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
+                        <span class="account-avatar" id="account-avatar">?</span>
+                        <span class="account-name" id="account-name">…</span>
+                        <i data-lucide="chevron-down" class="account-chevron"></i>
+                    </button>
+                    <div class="account-menu" id="account-menu" role="menu" hidden>
+                        <div class="account-menu-head">
+                            <span class="account-menu-name" id="account-menu-name">…</span>
+                            <span class="account-menu-sub">Tài khoản</span>
+                        </div>
+                        <button type="button" class="account-menu-item" id="menu-change-password" role="menuitem">
+                            <i data-lucide="key-round"></i> Đổi mật khẩu</button>
+                        <button type="button" class="account-menu-item" id="menu-my-sessions" role="menuitem">
+                            <i data-lucide="monitor-smartphone"></i> Phiên đăng nhập</button>
+                        <button type="button" class="account-menu-item account-menu-item--danger" id="menu-logout" role="menuitem">
+                            <i data-lucide="log-out"></i> Đăng xuất</button>
+                    </div>
+                </div>
+                <div class="badge-info">
+                    <span class="label">Last Updated</span>
+                    <span class="val" id="meta-updated">01/06/2026</span>
+                </div>
+                <div class="badge-info">
+                    <span class="label">AI Model</span>
+                    <span class="val" id="meta-model">XGBoost v1.0</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- CONTROL PANEL & MODEL INFO -->
+        <div class="control-grid">
+            <!-- Filter Controls (Nâng cấp bổ sung đầy đủ các tháng đến Tháng 12) -->
+            <div class="card control-panel">
+                <div class="control-group">
+                    <label>Tháng dự báo</label>
+                    <select class="form-select" id="filter-month" onchange="onFilterChange()">
+                        <option value="auto" selected>Tự động nhận diện (Tháng dự báo mới nhất)</option>
+                    </select>
+                </div>
+                
+                <div class="control-group">
+                    <label>Phạm vi dự báo</label>
+                    <div class="segmented-control" id="filter-horizon">
+                        <button type="button" class="segment-btn active" data-mode="days" data-val="30" aria-pressed="true" onclick="setHorizon(30)">30 Ngày</button>
+                        <button type="button" class="segment-btn" data-mode="days" data-val="60" aria-pressed="false" onclick="setHorizon(60)">60 Ngày</button>
+                        <button type="button" class="segment-btn" data-mode="days" data-val="90" aria-pressed="false" onclick="setHorizon(90)">90 Ngày</button>
+                        <button type="button" class="segment-btn" data-mode="days" data-val="180" aria-pressed="false" onclick="setHorizon(180)">180 Ngày</button>
+                        <button type="button" class="segment-btn" data-mode="calendar_month" aria-pressed="false" onclick="setCalendarMonth()">Trọn tháng</button>
+                    </div>
+                    <p style="font-size:10px; color:var(--text-muted); margin:6px 0 0;">“Trọn tháng” tự tính đủ 28/29/30/31 ngày; các nút còn lại giữ số ngày cố định.</p>
+                </div>
+
+                <div class="control-group">
+                    <label>Mô hình đang hoạt động (Active)</label>
+                    <select class="form-select" id="control-model-select" disabled>
+                        <!-- Sẽ được tải động bằng Javascript dựa trên danh sách trong Registry -->
+                    </select>
+                </div>
+            </div>
+
+            <!-- Model Info Summary Card -->
+            <div class="card model-info-card">
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                    <span class="model-info-title">Thông tin mô hình AI</span>
+                    <h4 style="font-size: 16px; font-weight: 700; color: var(--primary);" id="model-name-label">Hospital_XGBoost (v1.0)</h4>
+                    <span style="font-size: 12px; color: var(--text-muted);">Huấn luyện: <strong id="model-train-date" style="color: white;">2026-06-01</strong></span>
+                </div>
+                <div class="model-stats">
+                    <div>Số đặc trưng đầu vào: <strong id="model-features-count" style="color: white;">8</strong></div>
+                    <div>MAE (lượt khám): <strong id="model-mae-val" style="color: #fbbf24;">574.5</strong></div>
+                    <div><span id="model-metric-label">MAPE (bản gốc)</span>: <strong id="model-mape-val" style="color: #34d399;">19.05%</strong></div>
+                </div>
+            </div>
+        </div>
+
+
+
+        <!-- NÂNG CẤP: GIAO DIỆN UPLOAD DỮ LIỆU & QUẢN LÝ PHIÊN BẢN MÔ HÌNH (index.html) -->
+        <div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 20px;">
+            <div class="section-title" style="margin-bottom: 4px; border-bottom: none; padding-bottom: 0;">
+                <i data-lucide="cloud-lightning" style="color: var(--primary);"></i> <span id="model-registry-title">Hệ thống Quản trị Phiên bản Mô hình (Model Registry)</span>
+            </div>
+
+            <!-- GĐ3 C10.1: khối upload/retrain chỉ hiện với role có data.upload + model.retrain -->
+            <div id="upload-retrain-block" style="display: flex; flex-direction: column; gap: 20px;">
+            <p style="font-size: 12px; color: var(--text-muted); line-height: 1.4;">
+                Tải CSV/Excel gồm hai cột `date` và `actual` để tạo phiên bản Challenger. Sau khi kiểm tra kết quả, chỉ bấm Kích hoạt khi bạn muốn chuyển sang model mới.
+            </p>
+
+            <!-- P2-4: danh tính người thực hiện được backend ghi tự động từ
+                 phiên đăng nhập (g.identity, fail-closed) — không còn ô khai báo tay. -->
+            <p style="font-size:10px; color:var(--text-muted); margin:0; line-height:1.45;">Người thực hiện được ghi tự động từ tài khoản đang đăng nhập (phân quyền RBAC) — không cần khai báo tay.</p>
+
+            <!-- Khu vực Tải lên tệp dữ liệu mới -->
+            <div style="display: flex; gap: 12px; align-items: center; background: #111827; padding: 12px; border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
+                <input type="file" id="upload-csv-file" accept=".csv, .xlsx, .xls" style="font-size: 12px; color: var(--text-muted); flex-grow: 1; cursor: pointer;">
+                <button id="validate-upload-button" onclick="triggerRetrain()" class="segment-btn active" style="font-size: 12px; padding: 8px 16px; background-color: var(--primary); white-space: nowrap;">
+                    <i data-lucide="shield-check" style="width: 12px; height: 12px; display: inline; vertical-align: middle; margin-right: 4px;"></i> Kiểm tra dữ liệu
+                </button>
+            </div>
+
+            <div id="upload-validation-panel" class="upload-quality-panel" hidden>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+                    <strong style="font-size:13px; color:var(--text-main);">Kết quả kiểm tra dữ liệu</strong>
+                    <span style="font-size:10px; color:#6ee7b7;">Chưa ghi dữ liệu / chưa retrain</span>
+                </div>
+                <div id="upload-validation-summary"></div>
+                <div id="upload-validation-warnings" style="margin-top:10px;"></div>
+                <p id="upload-validation-note" class="upload-quality-subnote" style="margin-top:12px;">Hãy rà soát kết quả kiểm tra trước khi tiếp tục.</p>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; flex-wrap:wrap;">
+                    <button type="button" class="segment-btn" onclick="document.getElementById('upload-validation-panel').hidden=true">Đóng</button>
+                    <button id="confirm-upload-retrain" type="button" class="segment-btn active" onclick="confirmValidatedRetrain()" disabled style="background:var(--primary);">Tiếp tục Retrain</button>
+                </div>
+            </div>
+
+            <!-- KHUNG CHÚ THÍCH THÔNG TIN VẬN HÀNH KHOA HỌC -->
+            <div style="background: rgba(59, 130, 246, 0.05); border: 1px solid rgba(59, 130, 246, 0.15); padding: 14px; border-radius: var(--radius-md); font-size: 11px; line-height: 1.5; color: var(--text-muted); display: flex; gap: 10px; align-items: flex-start; margin-top: -8px;">
+                <i data-lucide="info" style="color: var(--primary); width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px;"></i>
+                <div>
+                    <strong>Quy tắc so sánh:</strong> Retrain chỉ tạo Challenger, không đổi model Active. Chỉ so sánh các chỉ số khi chúng cùng loại và cùng phương pháp kiểm định; phiên bản mới nhất không mặc nhiên là tốt nhất.
+                </div>
+            </div>
+            </div> <!-- /upload-retrain-block -->
+            
+            <!-- Bảng hiển thị danh sách các phiên bản mô hình -->
+            <div style="max-height: 280px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: rgba(0,0,0,0.2);">
+                <table class="summary-table" style="font-size: 11px;">
+                    <thead>
+                        <tr style="background: #111827;">
+                            <th style="padding: 8px 12px;">Phiên bản / Ngày huấn luyện</th>
+                            <th style="padding: 8px 12px; text-align: center;">MAE (lượt khám)</th>
+                            <th style="padding: 8px 12px; text-align: center;">Chỉ số đánh giá</th>
+                            <th style="padding: 8px 12px; text-align: center;">Trạng thái</th>
+                            <th style="padding: 8px 12px; text-align: right;">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="model-registry-tbody">
+                        <!-- Danh sách các phiên bản mô hình được tải động từ JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- IMPORT LOG / DATA PROVENANCE -->
+        <section class="card" id="import-logs-card" style="padding:20px; margin-top:18px; display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                <div class="section-title" style="margin:0; border:0; padding:0;">
+                    <i data-lucide="clipboard-list" style="color:var(--primary);"></i> Nhật ký nhập dữ liệu (Import Log)
+                </div>
+                <button type="button" class="segment-btn" onclick="loadImportLogs()" style="font-size:11px; padding:5px 10px;">
+                    <i data-lucide="refresh-cw" style="width:11px;height:11px;display:inline;vertical-align:middle;"></i> Làm mới
+                </button>
+            </div>
+            <p style="font-size:11px; color:var(--text-muted); line-height:1.5; margin:0;">
+                Ghi lại các lần nhập đã được xác nhận: file nguồn, thời điểm, người thực hiện (nếu khai báo), số ngày thêm/bỏ qua/điều chỉnh và Challenger được tạo. Nhật ký chỉ đọc trong giao diện này; danh tính người nhập được ghi nhận từ tài khoản đăng nhập hiện tại.
+            </p>
+            <div style="overflow-x:auto; max-height:320px; overflow-y:auto; border:1px solid var(--border-color); border-radius:var(--radius-md); background:rgba(0,0,0,.15);">
+                <table class="summary-table" style="font-size:11px; min-width:900px;">
+                    <thead>
+                        <tr style="background:#111827;">
+                            <th style="padding:8px 12px;">Thời điểm / Import ID</th>
+                            <th style="padding:8px 12px;">File nguồn</th>
+                            <th style="padding:8px 12px;">Người thực hiện</th>
+                            <th style="padding:8px 12px;">Thay đổi dữ liệu</th>
+                            <th style="padding:8px 12px;">Kết quả</th>
+                            <th style="padding:8px 12px; text-align:right;">Chi tiết</th>
+                        </tr>
+                    </thead>
+                    <tbody id="import-logs-tbody">
+                        <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">Đang tải nhật ký nhập dữ liệu...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="import-logs-footnote" style="font-size:10px;color:var(--text-muted);">Hiển thị tối đa 50 lần nhập gần nhất. Audit log lưu trong model/import_logs/.</div>
+        </section>
+
+        <!-- KPI CARDS SECTION -->
+        <div class="kpi-grid">
+            <div class="card kpi-card">
+                <div class="kpi-icon primary"><i data-lucide="trending-up"></i></div>
+                <div class="kpi-info">
+                    <span class="kpi-label">Lượt khám TB/ngày</span>
+                    <span class="kpi-value" id="kpi-avg">4,231</span>
+                    <span class="kpi-subtext">Trong khoảng đang xem</span>
+                </div>
+            </div>
+
+            <div class="card kpi-card">
+                <div class="kpi-icon danger"><i data-lucide="flame"></i></div>
+                <div class="kpi-info">
+                    <span class="kpi-label">Lượt khám cao nhất</span>
+                    <span class="kpi-value" id="kpi-peak">5,726</span>
+                    <span class="kpi-subtext">Mức tải lớn nhất trong khoảng xem</span>
+                </div>
+            </div>
+
+            <div class="card kpi-card">
+                <div class="kpi-icon warning"><i data-lucide="bar-chart-3"></i></div>
+                <div class="kpi-info">
+                    <span class="kpi-label">MAE (lượt khám)</span>
+                    <span class="kpi-value" id="kpi-mae">574.5</span>
+                    <span class="kpi-subtext">Sai lệch tuyệt đối TB trên tập kiểm định</span>
+                </div>
+            </div>
+
+            <div class="card kpi-card">
+                <div class="kpi-icon success"><i data-lucide="target"></i></div>
+                <div class="kpi-info">
+                    <span class="kpi-label" id="kpi-metric-label">WAPE</span>
+                    <span class="kpi-value" id="kpi-mape">19.05%</span>
+                    <span class="kpi-subtext" id="kpi-metric-note">Chỉ số đánh giá lưu trong model Active</span>
+                </div>
+            </div>
+
+            <div class="card kpi-card kpi-high-load-trigger" id="kpi-high-load-card"
+                 role="button" tabindex="0" aria-haspopup="dialog"
+                 aria-controls="high-load-days-dialog"
+                 aria-label="Mở danh sách ngày tải cao trong khoảng đang xem">
+                <div class="kpi-icon primary"><i data-lucide="calendar-clock"></i></div>
+                <div class="kpi-info">
+                    <span class="kpi-label">Ngày tải cao</span>
+                    <span class="kpi-value" id="kpi-high-load-days">0</span>
+                    <span class="kpi-subtext">Nhấn để xem danh sách và số liệu chi tiết</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- HIGH-LOAD DAYS: chi tiết các ngày tạo nên KPI -->
+        <dialog id="high-load-days-dialog" aria-labelledby="high-load-dialog-title"
+                aria-describedby="high-load-dialog-description">
+            <div class="high-load-dialog-shell">
+                <div class="high-load-dialog-header">
+                    <div>
+                        <h3 id="high-load-dialog-title">Chi tiết ngày tải cao</h3>
+                        <p id="high-load-modal-range">Khoảng thời gian đang xem</p>
+                    </div>
+                    <button type="button" id="close-high-load-days-dialog" class="segment-btn"
+                            aria-label="Đóng danh sách ngày tải cao" style="padding:6px 10px;">Đóng ✕</button>
+                </div>
+                <div class="high-load-dialog-summary">
+                    <div class="high-load-summary-box">
+                        <span>Số ngày vượt ngưỡng</span>
+                        <strong id="high-load-modal-count">0</strong>
+                    </div>
+                    <div class="high-load-summary-box">
+                        <span>Ngưỡng cảnh báo (Warning)</span>
+                        <strong id="high-load-modal-threshold">—</strong>
+                        <span id="high-load-modal-threshold-source" style="margin-top:3px;"></span>
+                    </div>
+                </div>
+                <p class="high-load-dialog-note" id="high-load-dialog-description">
+                    Danh sách tuân theo đúng cách KPI đếm: ưu tiên Actual nếu ngày đó đã có dữ liệu; nếu chưa có Actual thì dùng Forecast. Một ngày được tính khi giá trị này lớn hơn ngưỡng Warning. Heatmap hiện vẫn phân màu theo Forecast.
+                </p>
+                <div class="high-load-table-wrap">
+                    <table class="high-load-dialog-table">
+                        <thead>
+                            <tr>
+                                <th>Ngày</th>
+                                <th>Giá trị tính KPI</th>
+                                <th>Nguồn</th>
+                                <th>Actual</th>
+                                <th>Forecast</th>
+                                <th>Vượt ngưỡng</th>
+                                <th>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="high-load-days-tbody"></tbody>
+                    </table>
+                    <div id="high-load-days-empty" hidden>Không có ngày nào vượt ngưỡng Warning trong khoảng đang xem.</div>
+                </div>
+                <div class="high-load-dialog-footer">
+                    <button type="button" class="segment-btn" onclick="closeHighLoadDaysDialog()">Đóng</button>
+                </div>
+            </div>
+        </dialog>
+
+        <!-- MAIN FORECAST CHART -->
+        <div class="card chart-card" id="main-forecast-chart-card">
+            <div class="chart-header">
+                <div class="chart-title">
+                    <h3>Biểu đồ Dự báo Số lượng Lượt khám ngoại trú</h3>
+                    <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Đối chiếu song song dữ liệu Thực tế (Actual) vs Dự báo (Forecast) trong giai đoạn chuyển giao</p>
+                </div>
+                <div class="chart-legend" style="display:flex; flex-wrap:wrap; align-items:center;">
+                    <div class="legend-item"><span class="legend-dot" style="background-color: var(--success);"></span> Thực tế (Actual)</div>
+                    <div class="legend-item"><span class="legend-dot" style="background-color: var(--primary);"></span> Dự báo (Forecast)</div>
+                    <div class="legend-item"><span class="legend-dot" style="background-color: var(--warning);"></span> Dải tham khảo (±1,96 × MAE)</div>
+                
+                    <select id="forecast-run-method" class="form-select" style="font-size:11px; padding:5px 8px; width:auto; min-width:190px; margin-left:10px;">
+                        <option value="recursive_fixed_origin">Recursive — dự báo cả kỳ</option>
+                        <option value="rolling_one_step">Rolling One-Step — cuốn chiếu</option>
+                    </select>
+                    <button id="save-forecast-run-button" onclick="saveForecastRun()" class="segment-btn active" style="font-size: 11px; padding: 4px 12px; cursor: pointer; margin-left: 6px;">
+                        <i data-lucide="save" style="width: 11px; height: 11px; display: inline; vertical-align: middle;"></i> Lưu lần dự báo
+                    </button>
+                    <button id="export-chart-csv-button" onclick="downloadForecastCSV()" class="segment-btn active" style="font-size: 11px; padding: 4px 12px; background-color: var(--success); cursor: pointer; margin-left: 6px;">
+                        <i data-lucide="download" style="width: 11px; height: 11px; display: inline; vertical-align: middle;"></i> Xuất CSV biểu đồ
+                    </button>
+                </div>
+            </div>
+            <div id="selected-date-indicator" class="selected-date-indicator" hidden>
+                <span class="selected-date-indicator-dot" aria-hidden="true"></span>
+                <strong id="selected-date-label">Ngày đang chọn</strong>
+                <button type="button" id="clear-selected-dashboard-date" class="segment-btn">Bỏ chọn · Xem toàn kỳ</button>
+            </div>
+            <div id="main-forecast-chart" style="width: 100%; height: 350px;"></div>
+            <p style="font-size: 11px; color: var(--text-muted); margin: 8px 4px 0;">Dải tham khảo được minh họa từ MAE; không phải khoảng dự báo 95% đã được hiệu chuẩn.</p>
+        </div>
+        <!-- FORECAST RUNS: các bản dự báo đã lưu độc lập với operational actual -->
+        <section class="card" id="forecast-runs-card" style="padding: 20px; margin-top: 18px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                <div class="section-title" style="margin:0; border:0; padding:0;">
+                    <i data-lucide="history" style="color:var(--primary);"></i> Lịch sử các lần dự báo (Forecast Runs)
+                </div>
+                <button type="button" class="segment-btn" onclick="loadForecastRuns()" style="font-size:11px; padding:5px 10px;">
+                    <i data-lucide="refresh-cw" style="width:11px;height:11px;display:inline;vertical-align:middle;"></i> Làm mới
+                </button>
+            </div>
+            <p style="font-size:11px; color:var(--text-muted); line-height:1.5; margin:0;">
+                Mỗi lần lưu tạo một bản dự báo độc lập. Recursive khóa actual tại cutoff cho toàn kỳ, phù hợp đánh giá dự báo nhiều ngày từ một thời điểm. Rolling One-Step dùng actual của các ngày trước đó để dự báo ngày kế tiếp, mô phỏng vận hành cuốn chiếu chứ không phải dự báo cả tháng ngay từ đầu. Dự báo đã lưu không đổi khi actual được cập nhật; MAE/WAPE đánh giá sẽ tự cập nhật theo actual hiện có.
+            </p>
+            <div style="overflow-x:auto; max-height:300px; overflow-y:auto; border:1px solid var(--border-color); border-radius:var(--radius-md); background:rgba(0,0,0,0.15);">
+                <table class="summary-table" style="font-size:11px; min-width:900px;">
+                    <thead>
+                        <tr style="background:#111827;">
+                            <th style="padding:8px 12px;">Thời điểm lưu / Run ID</th>
+                            <th style="padding:8px 12px;">Model</th>
+                            <th style="padding:8px 12px; text-align:center;">Actual cutoff</th>
+                            <th style="padding:8px 12px; text-align:center;">Kỳ dự báo</th>
+                            <th style="padding:8px 12px;">Đánh giá với actual hiện có</th>
+                            <th style="padding:8px 12px; text-align:right;">Xuất</th>
+                        </tr>
+                    </thead>
+                    <tbody id="forecast-runs-tbody">
+                        <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">Đang tải Forecast Runs...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ===================================================
+            ANALYTICS MODULE - PHÂN TÍCH NHU CẦU KHÁM BỆNH
+            =================================================== -->
+        <section class="card analytics-module">
+
+            <div class="analytics-module-header">
+                <div>
+                    <div class="section-title">
+                        <i data-lucide="chart-no-axes-combined"></i>
+                        Analytics — Phân tích nhu cầu khám bệnh
+                    </div>
+                    <p class="analytics-description">
+                        Phân tích dữ liệu lịch sử theo chuyên khoa, ca khám,
+                        loại khám và từng phòng. Không phải dự báo riêng từng khoa.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    class="segment-btn active"
+                    onclick="loadAnalyticsDashboard()"
+                >
+                    <i data-lucide="refresh-cw"></i>
+                    Cập nhật dữ liệu
+                </button>
+            </div>
+
+            <!-- BỘ LỌC -->
+            <div class="analytics-filter-grid">
+
+                <div class="analytics-filter">
+                    <label for="analytics-start-date">Từ ngày</label>
+                    <input type="date" id="analytics-start-date">
+                </div>
+
+                <div class="analytics-filter">
+                    <label for="analytics-end-date">Đến ngày</label>
+                    <input type="date" id="analytics-end-date">
+                </div>
+
+                <div class="analytics-filter">
+                    <label for="analytics-specialty-filter">Chuyên khoa / nhóm</label>
+                    <select id="analytics-specialty-filter">
+                        <option value="all">Tất cả nhóm</option>
+                    </select>
+                </div>
+
+                <div class="analytics-filter">
+                    <label for="analytics-shift-filter">Ca khám</label>
+                    <select id="analytics-shift-filter">
+                        <option value="all">Tất cả ca</option>
+                    </select>
+                </div>
+
+                <div class="analytics-filter">
+                    <label for="analytics-type-filter">Loại khám</label>
+                    <select id="analytics-type-filter">
+                        <option value="all">Tất cả loại khám</option>
+                    </select>
+                </div>
+
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; margin: 10px 0 2px;">
+                <button id="analytics-export-xlsx-button" type="button" class="segment-btn active" style="font-size: 11px; padding: 4px 12px; background-color: var(--success); cursor: pointer;">
+                    <i data-lucide="file-down" style="width: 11px; height: 11px; display: inline; vertical-align: middle;"></i> Xuất Excel (tổng hợp)
+                </button>
+            </div>
+
+            <p
+                id="analytics-status"
+                class="analytics-status"
+                role="status"
+                aria-live="polite"
+            >
+                Đang chờ tải dữ liệu Analytics...
+            </p>
+
+            <!-- KPI ANALYTICS -->
+            <div class="analytics-kpi-grid">
+
+                <div class="analytics-stat-card">
+                    <span class="analytics-stat-label">Tổng lượt khám</span>
+                    <strong id="analytics-total-visits">—</strong>
+                    <span class="analytics-stat-subtitle">Theo bộ lọc hiện tại</span>
+                </div>
+
+                <div class="analytics-stat-card">
+                    <span class="analytics-stat-label">Số tên phòng</span>
+                    <strong id="analytics-room-count">—</strong>
+                    <span class="analytics-stat-subtitle">Có dữ liệu trong phạm vi lọc</span>
+                </div>
+
+                <div class="analytics-stat-card">
+                    <span class="analytics-stat-label">Số nhóm đang hiển thị</span>
+                    <strong id="analytics-specialty-count">—</strong>
+                    <span class="analytics-stat-subtitle">Bao gồm nhóm chưa phân loại</span>
+                </div>
+
+                <div class="analytics-stat-card">
+                    <span class="analytics-stat-label">Nhóm đông nhất</span>
+                    <strong id="analytics-top-group-name">—</strong>
+                    <span class="analytics-stat-subtitle"><span id="analytics-top-group-share">—</span> tổng lượt khám</span>
+                </div>
+
+            </div>
+
+            <!-- BIỂU ĐỒ -->
+            <div class="analytics-chart-grid">
+
+                <div class="card analytics-chart-card">
+                    <div class="section-title">
+                        <i data-lucide="chart-bar"></i>
+                        Xếp hạng nhóm chuyên khoa
+                    </div>
+                    <p class="analytics-chart-description">
+                        Các nhóm có tổng lượt khám cao nhất.
+                    </p>
+                    <div id="analytics-specialty-chart"></div>
+                </div>
+
+                <div class="card analytics-chart-card">
+                    <div class="section-title">
+                        <i data-lucide="chart-no-axes-combined"></i>
+                        Xu hướng theo tháng
+                    </div>
+                    <p class="analytics-chart-description">
+                        Theo dõi sự thay đổi lượt khám theo thời gian.
+                    </p>
+                    <div id="analytics-monthly-chart"></div>
+                </div>
+
+                <div class="card analytics-chart-card">
+                    <div class="section-title">
+                        <i data-lucide="sun"></i>
+                        Lượt khám theo ca
+                    </div>
+                    <p class="analytics-chart-description">
+                        So sánh lượt khám Sáng và Chiều.
+                    </p>
+                    <div id="analytics-shift-chart"></div>
+                </div>
+
+                <div class="card analytics-chart-card">
+                    <div class="section-title">
+                        <i data-lucide="chart-pie"></i>
+                        Cơ cấu theo loại khám
+                    </div>
+                    <p class="analytics-chart-description">
+                        Phân tích lượt khám theo loại hình ghi nhận.
+                    </p>
+                    <div id="analytics-type-chart"></div>
+                </div>
+
+            </div>
+
+            <!-- BẢNG CHI TIẾT PHÒNG -->
+            <div class="card analytics-room-card">
+
+                <div class="section-title">
+                    <i data-lucide="list-filter"></i>
+                    Chi tiết lượt khám theo phòng
+                </div>
+
+                <p class="analytics-chart-description">
+                    Chọn chuyên khoa ở bộ lọc để xem các phòng thuộc nhóm đó.
+                </p>
+
+                <div class="analytics-room-table-container">
+                    <table class="summary-table">
+                        <thead>
+                            <tr>
+                                <th>Nhóm Analytics</th>
+                                <th>Tên phòng khám</th>
+                                <th>Tổng lượt khám</th>
+                                <th>Số ngày có dữ liệu</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="analytics-room-table-body">
+                            <tr>
+                                <td colspan="4">Đang chờ dữ liệu...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- TWO COLUMN ANALYTICS ROW -->
+        <div class="analytics-grid">
+            <!-- Left Column -->
+            <div style="display: flex; flex-direction: column; gap: 20px;">
+                <!-- Monthly Summary Table -->
+                <div class="card" style="flex-grow: 1;">
+                    <div class="section-title"><i data-lucide="calendar"></i> Thống kê Tổng quan các Tháng</div>
+                    <div class="summary-table-container">
+                        <table class="summary-table">
+                            <thead>
+                                <tr>
+                                    <th>Tháng</th>
+                                    <th>Lượt khám Trung bình</th>
+                                    <th>Ngày cao điểm</th>
+                                    <th>Ngày thấp nhất</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summary-table-body">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Feature Importance Chart -->
+                <div class="card feat-card">
+                    <div class="section-title"><i data-lucide="dna"></i> Mức độ Quan trọng của Đặc trưng đầu vào</div>
+                    <div id="feature-importance-chart" style="width: 100%; height: 260px;"></div>
+                </div>
+            </div>
+
+            <!-- Right Column -->
+            <div class="card dss-section">
+                <div class="section-title" style="border-bottom-color: rgba(239, 68, 68, 0.2);"><i data-lucide="shield-alert" style="color: var(--danger);"></i> Cảnh báo & Gợi ý Điều phối Vận hành</div>
+                <!-- <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 15px;">Đánh giá mức độ tải trọng dựa trên ngưỡng áp lực di động thực tế và đề xuất phương án điều phối nhân sự lâm sàng phù hợp.</p> -->
+                
+                <!-- THÊM Thước đo Áp lực sảnh khám Tương tác động -->
+                <div style="background: rgba(255, 255, 255, 0.01); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative;">
+                    <!-- Vùng vẽ biểu đồ Gauge của ApexCharts -->
+                    <div id="stress-gauge-chart" style="width: 100%; height: 130px; display: flex; justify-content: center; align-items: center; margin-top: -10px;"></div>
+                    
+                    <!-- Nhãn trạng thái đi kèm thước đo -->
+                    <div style="text-align: center; margin-top: -10px;">
+                        <span id="gauge-date-label" style="font-size: 11px; color: var(--text-muted); display: block; font-weight: 500;">Hôm nay (11/06/2026)</span>
+                        <strong id="gauge-status-label" style="font-size: 13px; color: var(--success); display: block; margin-top: 4px; font-family: 'Outfit', sans-serif;">🟢 Tải thấp - Vận hành tiêu chuẩn</strong>
+                        <span id="gauge-value-label" style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 2px;">Dự kiến: 3.500 ca</span>
+                    </div>
+                </div>
+                
+                <div class="dss-list" id="dss-warnings-container">
+                    <!-- Dynamic Warnings -->
+                </div>
+            </div>
+        </div>
+
+        <!-- HEATMAP CALENDAR (Nâng cấp mở rộng 12 tháng) -->
+        <div class="card heatmap-card">
+            <div class="heatmap-header">
+                <div class="chart-title">
+                    <h3>Biểu đồ nhiệt lượt khám dạng lịch tháng (Monthly Heatmap Grid)</h3>
+                    <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Click chọn các tab dưới đây để đổi tháng lịch trực quan</p>
+                </div>
+                <!-- Javascript sẽ tự động vẽ các nút bấm T1 đến T12 tại đây -->
+                <div class="calendar-tabs" id="calendar-tabs-container"></div>
+            </div>
+            
+            <!-- Calendar Grid Container -->
+            <div>
+                <div class="calendar-grid">
+                    <div class="calendar-day-header">T2 (Mon)</div>
+                    <div class="calendar-day-header">T3 (Tue)</div>
+                    <div class="calendar-day-header">T4 (Wed)</div>
+                    <div class="calendar-day-header">T5 (Thu)</div>
+                    <div class="calendar-day-header">T6 (Fri)</div>
+                    <div class="calendar-day-header">T7 (Sat)</div>
+                    <div class="calendar-day-header">CN (Sun)</div>
+                </div>
+                <div class="calendar-grid" id="calendar-cells-container">
+                    <!-- Dynamic calendar cells -->
+                </div>
+            </div>
+            
+            <!-- Heatmap Legend -->
+            <div style="display: flex; justify-content: flex-end; gap: 15px; margin-top: 15px; font-size: 11px; font-weight: 700;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="display: inline-block; width: 12px; height: 12px; border-radius: 3px; background-color: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.25);"></span> 
+                    Tải thấp (&lt; <span id="legend-low-val">2.000</span> lượt)
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="display: inline-block; width: 12px; height: 12px; border-radius: 3px; background-color: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.25);"></span> 
+                    Bình thường (<span id="legend-low-range-val">2.000</span> - <span id="legend-high-range-val">5.000</span> lượt)
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="display: inline-block; width: 12px; height: 12px; border-radius: 3px; background-color: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.35);"></span> 
+                    Tải cao (&gt; <span id="legend-warning-val">5.000</span> lượt)
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- Hộp xác nhận riêng: rà soát phạm vi và chất lượng trước khi ghi lịch sử / tạo Challenger -->
+    <dialog id="upload-retrain-dialog" aria-labelledby="upload-retrain-dialog-title" aria-describedby="upload-retrain-dialog-description">
+        <div class="upload-confirm-shell">
+            <div class="upload-confirm-head">
+                <div class="upload-confirm-icon"><i data-lucide="shield-check" style="width:22px;height:22px;"></i></div>
+                <div style="flex:1;min-width:0;">
+                    <h3 id="upload-retrain-dialog-title">Xác nhận cập nhật dữ liệu & huấn luyện</h3>
+                    <p id="upload-retrain-dialog-description">Vui lòng kiểm tra lại phạm vi dữ liệu và tác động trước khi tiếp tục.</p>
+                </div>
+                <button type="button" class="segment-btn" aria-label="Đóng hộp xác nhận" onclick="closeUploadRetrainDialog()" style="padding:5px 9px;">×</button>
+            </div>
+
+            <div class="upload-confirm-impact">
+                <i data-lucide="shield-alert" style="width:17px;height:17px;flex:0 0 17px;margin-top:1px;"></i>
+                <div><strong>Kiểm tra tác động trước khi ghi lịch sử và huấn luyện.</strong><br>Ngày mới sẽ được bổ sung; ngày có Actual giống nhau sẽ được bỏ qua. Nếu Actual khác nhau, hệ thống chỉ áp dụng theo lựa chọn bên dưới. Sau đó mới tạo Challenger.</div>
+            </div>
+
+            <div id="upload-confirm-summary" class="upload-confirm-summary"></div>
+            <div id="upload-conflict-resolution" class="upload-conflict-resolution" hidden></div>
+            <div id="upload-confirm-warnings" class="upload-confirm-warnings"></div>
+
+            <div class="upload-confirm-checks">
+                <label class="upload-confirm-check">
+                    <input id="upload-confirm-scope" type="checkbox">
+                    <span><strong>Đã đối chiếu phạm vi dữ liệu</strong><small>Tôi đã kiểm tra cơ sở, đơn vị và nguồn báo cáo của file; phạm vi dữ liệu phù hợp với chuỗi lịch sử dùng để huấn luyện.</small></span>
+                </label>
+                <label class="upload-confirm-check">
+                    <input id="upload-confirm-quality" type="checkbox">
+                    <span><strong>Đã rà soát các cảnh báo chất lượng</strong><small>Tôi đã xác minh ngày khuyết; chỉ dùng Actual = 0 khi thực sự không phát sinh lượt khám. Tôi hiểu hệ thống không thể xác định thay đổi phạm vi chỉ từ hai cột date và actual.</small></span>
+                </label>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:8px;margin-top:13px;color:#9ca3af;font-size:11px;line-height:1.5;">
+                <i data-lucide="info" style="width:15px;height:15px;flex:0 0 15px;color:#60a5fa;"></i>
+                <span><strong style="color:#cbd5e1;">Model Active không tự thay đổi.</strong> Bạn sẽ xem và đánh giá Challenger riêng trước khi quyết định kích hoạt.</span>
+            </div>
+
+            <div class="upload-confirm-actions">
+                <button type="button" class="segment-btn" onclick="closeUploadRetrainDialog()">Quay lại kiểm tra</button>
+                <button id="upload-confirm-submit" type="button" class="segment-btn active" onclick="executeValidatedRetrain()" disabled style="background:var(--primary);"><i data-lucide="shield-check"></i> Xác nhận & tạo Challenger</button>
+            </div>
+        </div>
+    </dialog>
+
+
+    <dialog id="import-log-detail-dialog" aria-labelledby="import-log-detail-title">
+        <div class="import-log-dialog-shell">
+            <div class="import-log-dialog-head">
+                <div>
+                    <h3 id="import-log-detail-title">Chi tiết lần nhập dữ liệu</h3>
+                    <p id="import-log-detail-subtitle">Thông tin nguồn và các thay đổi đã ghi nhận.</p>
+                </div>
+                <button type="button" class="segment-btn" onclick="closeImportLogDetail()" aria-label="Đóng chi tiết">×</button>
+            </div>
+            <div id="import-log-detail-body" class="import-log-detail-body">
+                <p style="color:var(--text-muted);">Đang tải chi tiết...</p>
+            </div>
+            <div class="import-log-dialog-actions">
+                <button type="button" class="segment-btn active" onclick="closeImportLogDetail()">Đóng</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Thông báo thống nhất của Dashboard -->
+    <div id="app-toast-region" class="app-toast-region" aria-live="polite" aria-atomic="false"></div>
+
+    <dialog id="app-action-confirm-dialog" aria-labelledby="app-action-confirm-title" aria-describedby="app-action-confirm-message">
+        <div class="app-action-confirm-shell">
+            <div class="app-action-confirm-heading">
+                <span class="app-action-confirm-icon"><i data-lucide="shield-check"></i></span>
+                <div>
+                    <h3 id="app-action-confirm-title">Xác nhận thao tác</h3>
+                    <p style="margin:5px 0 0;color:#9ca3af;font-size:11px;line-height:1.45;">Vui lòng xem lại tác động trước khi tiếp tục.</p>
+                </div>
+            </div>
+            <p id="app-action-confirm-message" class="app-action-confirm-message">Bạn có chắc chắn muốn tiếp tục?</p>
+            <p id="app-action-confirm-detail" class="app-action-confirm-detail" hidden></p>
+            <div class="app-action-confirm-actions">
+                <button type="button" id="app-action-confirm-cancel" class="segment-btn">Hủy</button>
+                <button type="button" id="app-action-confirm-accept" class="segment-btn active" style="background:var(--primary);">Xác nhận</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- T3 — Account dialogs: đổi mật khẩu + phiên đăng nhập của chính mình -->
+    <dialog id="account-change-password-dialog" class="account-dialog" aria-labelledby="acp-title">
+        <div class="account-dialog-shell">
+            <div class="account-dialog-head">
+                <span class="account-dialog-icon"><i data-lucide="key-round"></i></span>
+                <h3 id="acp-title">Đổi mật khẩu</h3>
+            </div>
+            <form id="account-change-password-form" novalidate>
+                <label class="account-field-label" for="acp-current">Mật khẩu hiện tại</label>
+                <input class="account-input" id="acp-current" type="password" autocomplete="current-password" required>
+                <label class="account-field-label" for="acp-new">Mật khẩu mới</label>
+                <input class="account-input" id="acp-new" type="password" autocomplete="new-password" required>
+                <!-- T4: chỉ là hint hiển thị — enforcement cuối cùng nằm ở backend -->
+                <p class="account-dialog-note">Tối thiểu 15 ký tự · tối đa 64 ·
+                    được phép dấu cách và tiếng Việt · không dùng mật khẩu phổ
+                    biến hoặc trùng thông tin tài khoản.</p>
+                <label class="account-field-label" for="acp-confirm">Nhập lại mật khẩu mới</label>
+                <input class="account-input" id="acp-confirm" type="password" autocomplete="new-password" required>
+                <div id="acp-error" class="account-dialog-error" hidden></div>
+                <div class="account-dialog-actions">
+                    <button type="button" class="segment-btn" id="acp-cancel">Hủy</button>
+                    <button type="submit" class="segment-btn active" style="background:var(--primary);" id="acp-submit">Đổi mật khẩu</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog id="account-sessions-dialog" class="account-dialog" aria-labelledby="acs-title">
+        <div class="account-dialog-shell">
+            <div class="account-dialog-head">
+                <span class="account-dialog-icon"><i data-lucide="monitor-smartphone"></i></span>
+                <h3 id="acs-title">Phiên đăng nhập của bạn</h3>
+            </div>
+            <p class="account-dialog-note">Chỉ hiển thị phiên của chính bạn. Thu hồi một phiên sẽ buộc đăng nhập lại trên thiết bị đó.</p>
+            <div class="account-sessions-wrap">
+                <table class="account-sessions-table">
+                    <thead><tr><th>Loại</th><th>Tạo lúc</th><th>Seen cuối</th><th>Hết hạn</th><th>IP</th><th>Trạng thái</th><th></th></tr></thead>
+                    <tbody id="account-sessions-tbody"></tbody>
+                </table>
+            </div>
+            <div class="account-dialog-actions">
+                <button type="button" class="segment-btn" id="acs-refresh">Làm mới</button>
+                <button type="button" class="segment-btn active" style="background:var(--primary);" id="acs-close">Đóng</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Liên kết đến file JS -->
+    <script src="/static/js/script.js?v=20261122-a6"></script>
+</body>
+</html>

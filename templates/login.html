@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đăng nhập — AI Hospital Forecasting</title>
+<!-- T1b: Auth Visual System — đồng bộ nhận diện dashboard (static/css/style.css).
+     Chỉ đổi lớp trình bày; logic JS bên dưới giữ nguyên 100% (B8/B9, D-36). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="/static/img/favicon.png">
+<link rel="stylesheet" href="/static/css/auth.css?v=20261121-t4">
+</head>
+<body class="auth-page">
+
+<div class="auth-card">
+  <div class="auth-brand">
+    <span class="auth-brand-ico" aria-hidden="true">♥</span>
+    <span>
+      <span class="auth-brand-name">AI Hospital Forecasting</span>
+      <span class="auth-brand-sub">Hệ thống AI dự báo số lượng bệnh nhân</span>
+    </span>
+  </div>
+
+  <h1 class="auth-title">Đăng nhập</h1>
+  <p class="auth-sub">Truy cập hệ thống dự báo và phân tích.</p>
+
+  <form id="login-form" novalidate>
+    <div class="field">
+      <label for="username">Tên đăng nhập</label>
+      <input class="input" id="username" name="username" autocomplete="username" required>
+    </div>
+    <div class="field">
+      <label for="password">Mật khẩu</label>
+      <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <div id="login-error" class="alert alert--danger" hidden>
+      <span class="alert-ico" aria-hidden="true">⚠</span>
+      <span id="login-error-text"></span>
+    </div>
+    <button id="login-submit" class="btn-primary" type="submit">Đăng nhập</button>
+  </form>
+
+  <div class="auth-foot">Quên mật khẩu? Liên hệ quản trị viên để được hỗ trợ.</div>
+</div>
+
+<script>
+(function () {
+  // B8/B9: login là POST public — bảo vệ bằng JSON + Origin/Referer (D-36),
+  // KHÔNG dùng CSRF token (chưa có session). Token/password không lưu đâu cả.
+  var form = document.getElementById('login-form');
+  var errorEl = document.getElementById('login-error');
+  var errorTextEl = document.getElementById('login-error-text');
+  var submitBtn = document.getElementById('login-submit');
+  var usernameEl = document.getElementById('username');
+  var passwordEl = document.getElementById('password');
+
+  // Chỉ chấp nhận đích nội bộ bắt đầu bằng một dấu "/" (chặn open redirect
+  // và URL protocol-relative "//host").
+  function safeNextTarget() {
+    var raw = new URLSearchParams(window.location.search).get('next');
+    if (!raw || raw.charAt(0) !== '/' || raw.charAt(1) === '/' || raw.indexOf('\\') !== -1) {
+      return '/';
+    }
+    return raw;
+  }
+
+  function showError(message) {
+    errorTextEl.textContent = message;
+    errorEl.hidden = false;
+  }
+
+  // Đã đăng nhập (còn cookie hợp lệ) → vào thẳng trang đích.
+  fetch('/api/auth/me', {
+    method: 'GET',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { 'Accept': 'application/json' }
+  }).then(function (resp) {
+    if (resp.ok) window.location.replace(safeNextTarget());
+  }).catch(function () { /* chưa đăng nhập hoặc mất mạng — ở lại trang login */ });
+
+  usernameEl.focus();
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    errorEl.hidden = true;
+    var username = usernameEl.value.trim();
+    var password = passwordEl.value;
+    if (!username || !password) {
+      showError('Vui lòng nhập tên đăng nhập và mật khẩu.');
+      return;
+    }
+    submitBtn.disabled = true;
+    try {
+      var resp = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username, password: password })
+      });
+      if (resp.ok) {
+        window.location.replace(safeNextTarget());
+        return;
+      }
+      var data = await resp.json().catch(function () { return {}; });
+      showError(data.error || 'Đăng nhập thất bại');
+      passwordEl.value = '';
+      passwordEl.focus();
+    } catch (err) {
+      showError('Không thể kết nối máy chủ');
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>
