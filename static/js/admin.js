@@ -630,7 +630,7 @@ async function loadRolesTab() {
                 const has = (role.permissions || []).includes(perm.code);
                 const td = el("td", null, has ? "✓" : "—");
                 td.style.textAlign = "center";
-                if (has) { td.style.color = "#34d399"; td.style.fontWeight = "700"; }
+                if (has) { td.style.color = "var(--success-text)"; td.style.fontWeight = "700"; }
                 tr.append(td);
             });
             tbody.append(tr);

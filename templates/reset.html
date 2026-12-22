@@ -11,9 +11,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/static/img/favicon.png">
-<link rel="stylesheet" href="/static/css/auth.css?v=20261121-t4">
+<script src="/static/js/theme.js?v=20261221-light1"></script>
+<link rel="stylesheet" href="/static/css/auth.css?v=20261221-light1">
 </head>
 <body class="auth-page">
+
+<button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Chuyển sang giao diện sáng" title="Chuyển sang giao diện sáng">
+  <svg class="theme-toggle-icon theme-toggle-icon--sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
+  <svg class="theme-toggle-icon theme-toggle-icon--moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+  <span data-theme-toggle-label>Giao diện sáng</span>
+</button>
 
 <div class="auth-card">
   <div class="auth-brand">

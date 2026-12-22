@@ -7,6 +7,86 @@ let mainChartDefaultRange = { min: undefined, max: undefined };
 let selectedDashboardDate = null;
 let featChart = null;
 
+// Theme-aware palette cho ApexCharts (SVG/JS không tự đổi theo CSS variables).
+// Dark giữ nguyên màu gốc; Light dùng màu đậm, tương phản cao cho máy chiếu.
+const CHART_THEME_DARK = {
+    isLight: false,
+    foreColor: '#9ca3af',
+    axisText: '#9ca3af',
+    axisTitle: '#f3f4f6',
+    axisLabelStrong: '#f3f4f6',
+    gridBorder: 'rgba(255, 255, 255, 0.05)',
+    gridBorderStrong: 'rgba(255, 255, 255, 0.07)',
+    seriesActual: '#10b981',
+    seriesForecast: '#3b82f6',
+    seriesBand: '#f59e0b',
+    seriesDanger: '#ef4444',
+    bandGreen: { color: '#10b981', background: 'rgba(16, 185, 129, 0.1)' },
+    bandYellow: { color: '#fbbf24', background: 'rgba(245, 158, 11, 0.1)' },
+    bandRed: { color: '#f87171', background: 'rgba(239, 68, 68, 0.1)' },
+    selectedDate: { line: '#fbbf24', labelBorder: '#f59e0b', labelBg: '#92400e', labelColor: '#fff7ed' },
+    today: { line: '#60a5fa', labelBorder: '#3b82f6', labelBg: '#1d4ed8', labelColor: '#eff6ff' },
+    markerStroke: '#ffffff',
+    featureColors: [
+        '#2563eb', '#3b82f6', '#60a5fa', '#10b981', '#34d399',
+        '#a7f3d0', '#e2e8f0', '#64748b', '#475569', '#334155'
+    ],
+    featureLabel: '#fff',
+    tooltipTheme: 'dark',
+    chartMode: 'dark',
+    gaugeTrack: 'rgba(255, 255, 255, 0.05)',
+    gaugeValue: '#ffffff',
+    gaugeLow: '#10b981',
+    gaugeNormal: '#fbbf24',
+    gaugeHigh: '#f97316',
+    gaugeEmergency: '#ef4444',
+    analyticsColors: ['#3b82f6', '#10b981', '#f59e0b', '#a78bfa', '#f472b6', '#22d3ee'],
+    analyticsShiftColors: ['#3b82f6', '#f59e0b'],
+    analyticsTypeColors: ['#3b82f6', '#10b981', '#f59e0b', '#a78bfa']
+};
+
+const CHART_THEME_LIGHT = {
+    isLight: true,
+    foreColor: '#334155',
+    axisText: '#334155',
+    axisTitle: '#0f172a',
+    axisLabelStrong: '#0f172a',
+    gridBorder: '#cbd5e1',
+    gridBorderStrong: '#cbd5e1',
+    seriesActual: '#047857',
+    seriesForecast: '#1d4ed8',
+    seriesBand: '#b45309',
+    seriesDanger: '#b91c1c',
+    bandGreen: { color: '#065f46', background: '#d1fae5' },
+    bandYellow: { color: '#92400e', background: '#fef3c7' },
+    bandRed: { color: '#991b1b', background: '#fee2e2' },
+    selectedDate: { line: '#b45309', labelBorder: '#b45309', labelBg: '#fef3c7', labelColor: '#78350f' },
+    today: { line: '#1d4ed8', labelBorder: '#1d4ed8', labelBg: '#1d4ed8', labelColor: '#ffffff' },
+    markerStroke: '#ffffff',
+    featureColors: [
+        '#1d4ed8', '#2563eb', '#3b82f6', '#047857', '#059669',
+        '#10b981', '#0f172a', '#475569', '#64748b', '#334155'
+    ],
+    featureLabel: '#ffffff',
+    tooltipTheme: 'light',
+    chartMode: 'light',
+    gaugeTrack: '#e2e8f0',
+    gaugeValue: '#0b1220',
+    gaugeLow: '#047857',
+    gaugeNormal: '#b45309',
+    gaugeHigh: '#c2410c',
+    gaugeEmergency: '#b91c1c',
+    analyticsColors: ['#1d4ed8', '#047857', '#b45309', '#6d28d9', '#be185d', '#0e7490'],
+    analyticsShiftColors: ['#1d4ed8', '#b45309'],
+    analyticsTypeColors: ['#1d4ed8', '#047857', '#b45309', '#6d28d9']
+};
+
+function currentChartTheme() {
+    return (window.HospTheme && window.HospTheme.isLight && window.HospTheme.isLight())
+        ? CHART_THEME_LIGHT
+        : CHART_THEME_DARK;
+}
+
 // Mini-task "Tự chọn tháng hiện tại + đánh dấu Hôm nay":
 // - dashboardUserPickedMonth: người dùng đã CHỦ ĐỘNG chọn tháng (dropdown/tab/trọn tháng)
 //   → hệ thống không tự ghi đè lựa chọn khi render lại.
@@ -631,7 +711,7 @@ function openHighLoadDaysDialog() {
 
         const excessCell = document.createElement('td');
         excessCell.textContent = `+${formatHighLoadNumber(item.excess_over_threshold)} lượt`;
-        excessCell.style.color = '#fbbf24';
+        excessCell.style.color = 'var(--warning-text)';
         row.appendChild(excessCell);
 
         const actionCell = document.createElement('td');
@@ -673,21 +753,22 @@ function buildSelectedDateAnnotation(dateStr) {
     if (!dateStr) return [];
     const x = getLocalDateMidpoint(dateStr);
     if (!Number.isFinite(x)) return [];
+    const palette = currentChartTheme().selectedDate;
     return [{
         x,
-        borderColor: '#fbbf24',
+        borderColor: palette.line,
         borderWidth: 3,
         strokeDashArray: 0,
         opacity: 1,
         label: {
             text: `NGÀY ĐANG CHỌN · ${formatDateVn(dateStr)}`,
-            borderColor: '#f59e0b',
+            borderColor: palette.labelBorder,
             orientation: 'horizontal',
             position: 'top',
             offsetY: 4,
             style: {
-                background: '#92400e',
-                color: '#fff7ed',
+                background: palette.labelBg,
+                color: palette.labelColor,
                 fontSize: '10px',
                 fontWeight: 700
             }
@@ -705,21 +786,22 @@ function buildTodayAnnotation(chartData) {
     if (!Array.isArray(chartData) || !chartData.some(item => item.date === todayISO)) return [];
     const x = getLocalDateMidpoint(todayISO);
     if (!Number.isFinite(x)) return [];
+    const palette = currentChartTheme().today;
     return [{
         x,
-        borderColor: '#60a5fa',
+        borderColor: palette.line,
         borderWidth: 2,
         strokeDashArray: 4,
         opacity: 0.9,
         label: {
             text: `HÔM NAY · ${formatDateVn(todayISO)}`,
-            borderColor: '#3b82f6',
+            borderColor: palette.labelBorder,
             orientation: 'horizontal',
             position: 'top',
             offsetY: 22, // hạ thấp hơn nhãn NGÀY ĐANG CHỌN để không chồng khi hai ngày gần nhau
             style: {
-                background: '#1d4ed8',
-                color: '#eff6ff',
+                background: palette.labelBg,
+                color: palette.labelColor,
                 fontSize: '10px',
                 fontWeight: 700
             }
@@ -734,12 +816,13 @@ function buildSelectedDateMarkers(chartData, dateStr) {
 
     const point = chartData[pointIndex];
     const markers = [];
+    const palette = currentChartTheme();
     if (point.actual !== null && point.actual !== undefined && Number.isFinite(Number(point.actual))) {
         markers.push({
             seriesIndex: 0,
             dataPointIndex: pointIndex,
-            fillColor: '#10b981',
-            strokeColor: '#ffffff',
+            fillColor: palette.seriesActual,
+            strokeColor: palette.markerStroke,
             size: 9,
             shape: 'circle'
         });
@@ -748,8 +831,8 @@ function buildSelectedDateMarkers(chartData, dateStr) {
         markers.push({
             seriesIndex: 1,
             dataPointIndex: pointIndex,
-            fillColor: '#3b82f6',
-            strokeColor: '#ffffff',
+            fillColor: palette.seriesForecast,
+            strokeColor: palette.markerStroke,
             size: 9,
             shape: 'circle'
         });
@@ -897,6 +980,7 @@ function renderMainChart(chartData, zoomStart, zoomEnd) {
     const forecasts = chartData.map(item => item.forecast);
     const lowerBounds = chartData.map(item => item.lower_bound);
     const upperBounds = chartData.map(item => item.upper_bound);
+    const palette = currentChartTheme();
 
     // SỬA LỖI: Kiểm tra tính hợp lệ của ngày để phòng ngừa giá trị NaN gây sập đồ thị
     const minTime = (zoomStart && !isNaN(Date.parse(zoomStart))) ? new Date(zoomStart).getTime() : undefined;
@@ -915,7 +999,7 @@ function renderMainChart(chartData, zoomStart, zoomEnd) {
         chart: {
             height: 350,
             type: 'line',
-            foreColor: '#9ca3af', 
+            foreColor: palette.foreColor, 
             background: 'transparent',
             toolbar: { show: true },
             animations: { enabled: true, easing: 'easeinout', speed: 500 },
@@ -938,7 +1022,7 @@ function renderMainChart(chartData, zoomStart, zoomEnd) {
             curve: 'smooth',
             dashArray: [0, 0, 4, 4]
         },
-        colors: ['#10b981', '#3b82f6', '#f59e0b', '#f59e0b'],
+        colors: [palette.seriesActual, palette.seriesForecast, palette.seriesBand, palette.seriesBand],
         markers: {
             size: [4, 4, 0, 0],
             strokeWidth: 0,
@@ -953,21 +1037,21 @@ function renderMainChart(chartData, zoomStart, zoomEnd) {
             max: maxTime,
             labels: {
                 format: 'dd/MM/yyyy',
-                style: { colors: '#9ca3af', fontSize: '11px' }
+                style: { colors: palette.axisText, fontSize: '11px' }
             }
         },
         yaxis: {
             title: {
                 text: 'Số lượng lượt khám bệnh',
-                style: { color: '#f3f4f6', fontWeight: 600 }
+                style: { color: palette.axisTitle, fontWeight: 600 }
             },
-            labels: { style: { colors: '#9ca3af' } }
+            labels: { style: { colors: palette.axisText } }
         },
         grid: {
-            borderColor: 'rgba(255, 255, 255, 0.05)',
+            borderColor: palette.gridBorder,
         },
         tooltip: {
-            theme: 'dark', 
+            theme: palette.tooltipTheme, 
             shared: true,
             x: { format: 'dd/MM/yyyy' }
         },
@@ -980,33 +1064,33 @@ function renderMainChart(chartData, zoomStart, zoomEnd) {
                 {
                     y: 0,
                     y2: 2000,
-                    fillColor: '#10b981',
+                    fillColor: palette.seriesActual,
                     opacity: 0.03,
                     label: {
                         borderColor: 'transparent',
-                        style: { color: '#10b981', background: 'rgba(16, 185, 129, 0.1)', fontSize: '10px', fontWeight: 700 },
+                        style: { color: palette.bandGreen.color, background: palette.bandGreen.background, fontSize: '10px', fontWeight: 700 },
                         text: 'Tải thấp (<2k)'
                     }
                 },
                 {
                     y: 2000,
                     y2: 5000,
-                    fillColor: '#f59e0b',
+                    fillColor: palette.seriesBand,
                     opacity: 0.03,
                     label: {
                         borderColor: 'transparent',
-                        style: { color: '#fbbf24', background: 'rgba(245, 158, 11, 0.1)', fontSize: '10px', fontWeight: 700 },
+                        style: { color: palette.bandYellow.color, background: palette.bandYellow.background, fontSize: '10px', fontWeight: 700 },
                         text: 'Bình thường (2k-5k)'
                     }
                 },
                 {
                     y: 5000,
                     y2: 8000,
-                    fillColor: '#ef4444',
+                    fillColor: palette.seriesDanger,
                     opacity: 0.03,
                     label: {
                         borderColor: 'transparent',
-                        style: { color: '#f87171', background: 'rgba(239, 68, 68, 0.1)', fontSize: '10px', fontWeight: 700 },
+                        style: { color: palette.bandRed.color, background: palette.bandRed.background, fontSize: '10px', fontWeight: 700 },
                         text: 'Tải cao (>5k)'
                     }
                 }
@@ -1039,13 +1123,14 @@ function renderFeatureImportance(featImp) {
     // VIỆT HÓA NHÃN: Chuyển đổi tên đặc trưng từ API sang tiếng Việt rõ nghĩa
     const features = featImp.map(item => featureTranslation[item.feature] || item.feature);
     const importances = featImp.map(item => item.importance * 100);
+    const palette = currentChartTheme();
 
     const options = {
         series: [{ name: 'Độ ảnh hưởng', data: importances }],
         chart: {
             type: 'bar',
             height: 240,
-            foreColor: '#9ca3af',
+            foreColor: palette.foreColor,
             background: 'transparent',
             toolbar: { show: false }
         },
@@ -1057,27 +1142,24 @@ function renderFeatureImportance(featImp) {
                 distributed: true
             }
         },
-        // Bảng màu tối ưu mượt mà cho sảnh tối
-        colors: [
-            '#2563eb', '#3b82f6', '#60a5fa', '#10b981', '#34d399', 
-            '#a7f3d0', '#e2e8f0', '#64748b', '#475569', '#334155'
-        ],
+        // Bảng màu theo theme (tối ưu tương phản trên nền tối / máy chiếu)
+        colors: palette.featureColors,
         dataLabels: {
             enabled: true,
             formatter: function (val) { return val.toFixed(1) + "%"; },
-            style: { fontSize: '11px', colors: ['#fff'] }
+            style: { fontSize: '11px', colors: [palette.featureLabel] }
         },
         xaxis: {
             categories: features,
-            title: { text: 'Tỷ lệ đóng góp quyết định (%)', style: { color: '#9ca3af' } },
-            labels: { style: { colors: '#9ca3af' } }
+            title: { text: 'Tỷ lệ đóng góp quyết định (%)', style: { color: palette.axisText } },
+            labels: { style: { colors: palette.axisText } }
         },
         yaxis: {
-            labels: { style: { colors: '#f3f4f6', fontWeight: 600, fontSize: '11px' } }
+            labels: { style: { colors: palette.axisLabelStrong, fontWeight: 600, fontSize: '11px' } }
         },
-        grid: { borderColor: 'rgba(255, 255, 255, 0.05)' },
+        grid: { borderColor: palette.gridBorder },
         legend: { show: false },
-        tooltip: { theme: 'dark' }
+        tooltip: { theme: palette.tooltipTheme }
     };
 
     if (featChart) {
@@ -1095,7 +1177,7 @@ function renderSummaryTable(summary) {
     summary.forEach(row => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td style="font-weight: 700; color: #60a5fa;">${row.Month}</td>
+            <td style="font-weight: 700; color: var(--primary-text);">${row.Month}</td>
             <td>${row.Avg.toLocaleString('vi-VN')} <span class="badge bg-primary-light">lượt/ngày</span></td>
             <td><span class="badge bg-danger-light">${row.Peak.toLocaleString('vi-VN')}</span></td>
             <td><span class="badge bg-success-light">${row.Min.toLocaleString('vi-VN')}</span></td>
@@ -1141,7 +1223,7 @@ function renderHeatmap(heatmapDays) {
             let actualRowHtml = '';
             if (day.actual_value !== undefined && day.actual_value !== null) {
                 actualRowHtml = `
-                    <div class="tooltip-row" style="margin-top: 2px; font-size: 10px; color: #10b981; font-weight: 700;">
+                    <div class="tooltip-row" style="margin-top: 2px; font-size: 10px; color: var(--success-text); font-weight: 700;">
                       <span>Thực tế (Actual):</span>
                       <strong>${day.actual_value.toLocaleString('vi-VN')} lượt</strong>
                   </div>
@@ -1160,11 +1242,11 @@ function renderHeatmap(heatmapDays) {
                         <strong>${day.value.toLocaleString('vi-VN')} lượt</strong>
                     </div>
                     ${actualRowHtml}
-                    <div class="tooltip-row" style="margin-top: 2px; font-size: 10px; color: #fbbf24;">
+                    <div class="tooltip-row" style="margin-top: 2px; font-size: 10px; color: var(--warning-text);">
                         <span>Khoảng (95% CI):</span>
                         <strong>${day.lower_bound.toLocaleString('vi-VN')} - ${day.upper_bound.toLocaleString('vi-VN')} ca</strong>
                     </div>
-                    <div class="tooltip-row" style="margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(255,255,255,0.08);">
+                    <div class="tooltip-row" style="margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--border-color);">
                         <span>Mức độ tải:</span>
                         <span class="badge ${day.color_class === 'red' ? 'bg-danger-light' : day.color_class === 'yellow' ? 'bg-primary-light' : 'bg-success-light'}">
                             ${day.load_level === 'High' ? '🔴 TẢI CAO' : day.load_level === 'Normal' ? '🟡 BÌNH THƯỜNG' : '🟢 TẢI THẤP'}
@@ -1284,9 +1366,9 @@ function renderDecisionWarnings(warnings, thresholds) {
                     const maxVal = Math.round(remainingBusy[0].value).toLocaleString('vi-VN');
                     
                     const remainingListHtml = remainingBusy.map(d => `
-                        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.03); padding: 5px 0; font-size: 10px; font-family: 'Inter', sans-serif;">
+                        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); padding: 5px 0; font-size: 10px; font-family: 'Inter', sans-serif;">
                             <span style="color: var(--text-muted);">📅 ${formatDayLabel(d)}:</span>
-                            <strong style="color: #60a5fa;">${Math.round(d.value).toLocaleString('vi-VN')} ca</strong>
+                            <strong style="color: var(--primary-text);">${Math.round(d.value).toLocaleString('vi-VN')} ca</strong>
                         </div>
                     `).join('');
 
@@ -1296,7 +1378,7 @@ function renderDecisionWarnings(warnings, thresholds) {
                               onmouseenter="const t = this.querySelector('.dynamic-tooltip-box'); if(t) { t.style.opacity = '1'; t.style.visibility = 'visible'; t.style.transform = 'translateX(-50%) translateY(0)'; }"
                               onmouseleave="const t = this.querySelector('.dynamic-tooltip-box'); if(t) { t.style.opacity = '0'; t.style.visibility = 'hidden'; t.style.transform = 'translateX(-50%) translateY(8px)'; }">
                             
-                            <span style="font-size: 11px; color: var(--text-muted); font-style: italic; border-bottom: 1px dashed rgba(255,255,255,0.3); padding-bottom: 1px;">
+                            <span style="font-size: 11px; color: var(--text-muted); font-style: italic; border-bottom: 1px dashed var(--dashed-border); padding-bottom: 1px;">
                                 và +${remainingCount} ngày bận rộn khác (dao động từ ${minVal} đến ${maxVal} ca)
                             </span>
                             
@@ -1309,20 +1391,20 @@ function renderDecisionWarnings(warnings, thresholds) {
                                 margin-bottom: 4px;
                                 left: 50%;
                                 transform: translateX(-50%) translateY(8px);
-                                background: #111827;
-                                color: #f3f4f6;
+                                background: var(--tooltip-bg);
+                                color: var(--text-main);
                                 padding: 14px;
                                 border-radius: var(--radius-md);
                                 width: 260px;
-                                box-shadow: 0 12px 35px rgba(0,0,0,0.9);
-                                border: 1px solid rgba(255,255,255,0.1);
+                                box-shadow: var(--shadow-dss-tooltip);
+                                border: 1px solid var(--border-tooltip);
                                 z-index: 999;
                                 font-style: normal;
                                 line-height: 1.5;
                                 text-align: left;
                                 pointer-events: auto;
                             ">
-                                <strong style="color: #fbbf24; font-size: 11px; display: block; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 6px; margin-bottom: 8px; font-family: 'Outfit', sans-serif;">
+                                <strong style="color: var(--warning-text); font-size: 11px; display: block; border-bottom: 1px solid var(--border-tooltip); padding-bottom: 6px; margin-bottom: 8px; font-family: 'Outfit', sans-serif;">
                                     📋 Chi tiết các ngày bận rộn khác:
                                 </strong>
                                 <div style="max-height: 160px; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column;">
@@ -1337,44 +1419,44 @@ function renderDecisionWarnings(warnings, thresholds) {
                 const topQuietest = [...validDays].sort((a, b) => a.value - b.value).slice(0, 3);
 
                 let htmlContent = `
-                    <div style="background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.15); padding: 16px; border-radius: var(--radius-md); margin-bottom: 15px; box-shadow: var(--shadow-sm);">
+                    <div style="background: var(--success-panel-bg); border: 1px solid var(--success-panel-border); padding: 16px; border-radius: var(--radius-md); margin-bottom: 15px; box-shadow: var(--shadow-sm);">
                         <span style="color: var(--success); font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 8px;">
                             <span style="width: 8px; height: 8px; border-radius: 50%; background-color: var(--success); display: inline-block; box-shadow: 0 0 8px var(--success);"></span>
                             DỰ BÁO: VẬN HÀNH TIÊU CHUẨN
                         </span>
                         <p style="font-size: 11px; color: var(--text-muted); line-height: 1.5; margin-top: 8px;">
-                            Dự báo trong tháng này, lượt khám hàng ngày sẽ vận hành ổn định và <strong>không có ngày nào vượt mức áp lực bận rộn thực tế</strong> (<strong style="color: white;">${Math.round(t_warn).toLocaleString('vi-VN')} ca/ngày</strong> - giới hạn bận rộn tính theo tải thực tế 3 tháng gần nhất). Lượt khám trung bình của tháng dự kiến là <strong style="color: #3b82f6;">${monthAvg.toLocaleString('vi-VN')} ca/ngày</strong>.
+                            Dự báo trong tháng này, lượt khám hàng ngày sẽ vận hành ổn định và <strong>không có ngày nào vượt mức áp lực bận rộn thực tế</strong> (<strong style="color: var(--text-strong);">${Math.round(t_warn).toLocaleString('vi-VN')} ca/ngày</strong> - giới hạn bận rộn tính theo tải thực tế 3 tháng gần nhất). Lượt khám trung bình của tháng dự kiến là <strong style="color: var(--primary);">${monthAvg.toLocaleString('vi-VN')} ca/ngày</strong>.
                         </p>
                     </div>
 
                     <!-- ─── TOP 3 NGÀY ĐÔNG NHẤT THÁNG KÈM THEO TOOLTIP DANH SÁCH CHỌN LỌC ─── -->
-                    <div class="dss-item" style="border-left-color: var(--warning); background: rgba(245, 158, 11, 0.05); border-top-color: rgba(245, 158, 11, 0.1); border-right-color: rgba(245, 158, 11, 0.1); border-bottom-color: rgba(245, 158, 11, 0.1); margin-bottom: 15px;">
+                    <div class="dss-item" style="border-left-color: var(--warning); background: var(--warning-panel-bg); border-top-color: var(--warning-item-border); border-right-color: var(--warning-item-border); border-bottom-color: var(--warning-item-border); margin-bottom: 15px;">
                         <div class="dss-item-header">
-                            <span class="date-label" style="color: #fbbf24; font-weight: 700;">🔥 Các ngày cao điểm trong tháng (Xếp giảm dần từ đông nhất)</span>
+                            <span class="date-label" style="color: var(--warning-text); font-weight: 700;">🔥 Các ngày cao điểm trong tháng (Xếp giảm dần từ đông nhất)</span>
                         </div>
                         <div style="margin: 8px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: relative;">
                             ${topBusiest.map(d => `
-                                <span class="badge bg-primary-light" style="font-size: 10px; border: 1px solid rgba(245,158,11,0.2); padding: 4px 8px; color: #fbbf24;">
+                                <span class="badge bg-primary-light" style="font-size: 10px; border: 1px solid var(--warning-badge-border); padding: 4px 8px; color: var(--warning-text);">
                                     ${formatDayLabel(d)}: <strong>${d.value.toLocaleString('vi-VN')}</strong> ca
                                 </span>
                             `).join('')}
                             ${remainingText}
                         </div>
                         <ul class="dss-item-recoms" style="margin-top: 4px;">
-                            <li>Bảng danh sách trên hiển thị 3 ngày cao điểm nhất. Cụm ngày bận rộn lân cận (nếu có) biểu thị các ngày có lượng khám tiệm cận vùng đỏ (dự báo từ <strong style="color: white;">${busyThreshold.toLocaleString('vi-VN')} ca/ngày</strong> trở lên).</li>
+                            <li>Bảng danh sách trên hiển thị 3 ngày cao điểm nhất. Cụm ngày bận rộn lân cận (nếu có) biểu thị các ngày có lượng khám tiệm cận vùng đỏ (dự báo từ <strong style="color: var(--text-strong);">${busyThreshold.toLocaleString('vi-VN')} ca/ngày</strong> trở lên).</li>
                             <li><strong>Khuyến nghị vận hành thường nhật:</strong> Duy trì tua trực lâm sàng chuẩn của bệnh viện. Chỉ cần lưu ý nhân sự đi trực đúng giờ và sẵn sàng mở toàn bộ các quầy tiếp đón chính vào khung giờ cao điểm sáng (07:00 - 09:30) để sảnh luôn được thông suốt.</li>
                             <li>Nhân viên y tế vẫn được nghỉ phép theo kế hoạch định kỳ bình thường, nhưng hạn chế dồn các lịch họp ban ngành kéo dài hoặc lịch đào tạo nội bộ trùng vào nhóm ngày này.</li>
                         </ul>
                     </div>
 
                     <!-- ─── TOP 3 NGÀY VẮNG NHẤT THÁNG ─── -->
-                    <div class="dss-item" style="border-left-color: var(--success); background: rgba(16, 185, 129, 0.05); border-top-color: rgba(16, 185, 129, 0.1); border-right-color: rgba(16, 185, 129, 0.1); border-bottom-color: rgba(16, 185, 129, 0.1); margin-bottom: 15px;">
+                    <div class="dss-item" style="border-left-color: var(--success); background: var(--success-panel-bg); border-top-color: var(--success-item-border); border-right-color: var(--success-item-border); border-bottom-color: var(--success-item-border); margin-bottom: 15px;">
                         <div class="dss-item-header">
-                            <span class="date-label" style="color: #34d399; font-weight: 700;">🍃 3 ngày thông thoáng nhất sảnh khám (Thấp tải)</span>
+                            <span class="date-label" style="color: var(--success-text); font-weight: 700;">🍃 3 ngày thông thoáng nhất sảnh khám (Thấp tải)</span>
                         </div>
                         <div style="margin: 8px 0; display: flex; flex-wrap: wrap; gap: 6px;">
                             ${topQuietest.map(d => `
-                                <span class="badge bg-success-light" style="font-size: 10px; border: 1px solid rgba(16,185,129,0.2); padding: 4px 8px; color: #34d399;">
+                                <span class="badge bg-success-light" style="font-size: 10px; border: 1px solid var(--success-badge-border); padding: 4px 8px; color: var(--success-text);">
                                     ${formatDayLabel(d)}: <strong>${d.value.toLocaleString('vi-VN')}</strong> ca
                                 </span>
                             `).join('')}
@@ -1405,10 +1487,10 @@ function renderDecisionWarnings(warnings, thresholds) {
         div.innerHTML = `
             <div class="dss-item-header" style="margin-bottom: 4px;">
                 <span class="date-label">${item.day_name}, ngày ${item.date}</span>
-                <span class="val-label">Dự báo: <strong style="color: white;">${item.value.toLocaleString('vi-VN')} lượt</strong></span>
+                <span class="val-label">Dự báo: <strong style="color: var(--text-strong);">${item.value.toLocaleString('vi-VN')} lượt</strong></span>
             </div>
-            <div style="font-size: 11px; color: #9ca3af; margin-bottom: 10px; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px; font-family: 'Outfit', sans-serif;">
-                Dao động tin cậy (95% CI): <strong style="color: #fbbf24;">${item.lower_bound.toLocaleString('vi-VN')} ca</strong> đến <strong style="color: #f87171;">${item.upper_bound.toLocaleString('vi-VN')} ca</strong>
+            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px; border-bottom: 1px dashed var(--border-color); padding-bottom: 6px; font-family: 'Outfit', sans-serif;">
+                Dao động tin cậy (95% CI): <strong style="color: var(--warning-text);">${item.lower_bound.toLocaleString('vi-VN')} ca</strong> đến <strong style="color: var(--danger-text);">${item.upper_bound.toLocaleString('vi-VN')} ca</strong>
             </div>
             <ul class="dss-item-recoms">
                 ${recomsHtml}
@@ -1479,9 +1561,9 @@ async function loadModelRegistry() {
 
             if (!model.is_active) {
                 if (model.model_status === 'challenger') {
-                    statusBadge = `<span class="badge bg-primary-light" style="font-size: 9px; padding: 2px 6px; background-color: rgba(59,130,246,0.12); color: #93c5fd; border: 1px solid rgba(59,130,246,0.2);">Challenger</span>`;
+                    statusBadge = `<span class="badge bg-primary-light" style="font-size: 9px; padding: 2px 6px; background-color: var(--badge-primary-bg); color: var(--primary-text-2); border: 1px solid var(--primary-badge-border);">Challenger</span>`;
                 } else {
-                    statusBadge = `<span class="badge" style="font-size: 9px; padding: 2px 6px; background-color: rgba(255,255,255,0.03); color: #9ca3af; border: 1px solid rgba(255,255,255,0.08);">Offline</span>`;
+                    statusBadge = `<span class="badge" style="font-size: 9px; padding: 2px 6px; background-color: var(--surface-chip); color: var(--text-muted); border: 1px solid var(--border-color);">Offline</span>`;
                 }
 
                 let deleteButtonHtml = "";
@@ -1498,14 +1580,14 @@ async function loadModelRegistry() {
             }
 
             tr.innerHTML = `
-                <td style="padding: 10px 12px; font-weight: 700; color: #f3f4f6;">
+                <td style="padding: 10px 12px; font-weight: 700; color: var(--text-main);">
                     <div style="display: flex; align-items: center; gap: 4px;">
                         ${shortName}
                     </div>
                     <span style="font-size: 10px; font-weight: 500; color: var(--text-muted); display: block; margin-top: 2px;">Huấn luyện lúc: ${model.train_date}</span>
                 </td>
-                <td style="padding: 10px 12px; text-align: center; color: #fbbf24; font-weight: 700;">${model.mae}</td>
-                <td style="padding: 10px 12px; text-align: center; color: #34d399; font-weight: 700;">${metricValue === "—" ? "—" : `${metricName}: ${metricValue}%`}</td>
+                <td style="padding: 10px 12px; text-align: center; color: var(--warning-text); font-weight: 700;">${model.mae}</td>
+                <td style="padding: 10px 12px; text-align: center; color: var(--success-text); font-weight: 700;">${metricValue === "—" ? "—" : `${metricName}: ${metricValue}%`}</td>
                 <td style="padding: 10px 12px; text-align: center;">${statusBadge}</td>
                 <td style="padding: 10px 12px; text-align: right;">${actionButtons}</td>
             `;
@@ -1964,8 +2046,8 @@ function formatImportLogDate(value) {
 
 function importLogStatusBadge(status) {
     if (status === 'applied') return '<span class="badge bg-success-light" style="font-size:9px;padding:3px 7px;">Đã áp dụng</span>';
-    if (status === 'no_changes') return '<span class="badge" style="font-size:9px;padding:3px 7px;background:rgba(59,130,246,.12);color:#93c5fd;border:1px solid rgba(59,130,246,.2);">Không thay đổi</span>';
-    return '<span class="badge" style="font-size:9px;padding:3px 7px;background:rgba(245,158,11,.12);color:#fbbf24;">Cần kiểm tra</span>';
+    if (status === 'no_changes') return '<span class="badge" style="font-size:9px;padding:3px 7px;background:var(--badge-primary-bg);color:var(--primary-text-2);border:1px solid var(--primary-badge-border);">Không thay đổi</span>';
+    return '<span class="badge" style="font-size:9px;padding:3px 7px;background:var(--badge-warning-bg);color:var(--warning-text);">Cần kiểm tra</span>';
 }
 
 async function loadImportLogs() {
@@ -1987,7 +2069,7 @@ async function loadImportLogs() {
                     ? `<span style="display:block;color:var(--text-muted);font-size:10px;margin-top:3px;">${escapeHtml(log.model_filename)}</span>`
                     : '<span style="display:block;color:var(--text-muted);font-size:10px;margin-top:3px;">Không tạo Challenger</span>';
                 const operatorLabel = log.operator_name
-                    ? `${escapeHtml(log.operator_name)}${log.operator_verified ? '' : ' <span title="Tên từ bản ghi cũ trước phân quyền — tự khai báo, chưa xác thực" style="color:#fbbf24;">*</span>'}`
+                    ? `${escapeHtml(log.operator_name)}${log.operator_verified ? '' : ' <span title="Tên từ bản ghi cũ trước phân quyền — tự khai báo, chưa xác thực" style="color:var(--warning-text);">*</span>'}`
                     : '<span style="color:var(--text-muted);">—</span>';
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
@@ -2042,10 +2124,10 @@ async function viewImportLog(importId) {
                 <td>${formatUploadNumber(item.actual_before)}</td>
                 <td>${formatUploadNumber(item.actual_uploaded)}</td>
                 <td><strong>${formatUploadNumber(item.actual_after)}</strong></td>
-                <td>${item.resolution === 'uploaded_value_applied' ? '<span style="color:#fbbf24;">Đã áp dụng upload</span>' : '<span style="color:#6ee7b7;">Giữ dữ liệu cũ</span>'}</td>
+                <td>${item.resolution === 'uploaded_value_applied' ? '<span style="color:var(--warning-text);">Đã áp dụng upload</span>' : '<span style="color:var(--success-text-2);">Giữ dữ liệu cũ</span>'}</td>
             </tr>`).join('');
         const addedRows = (comparison.added_records || []).map(item => `
-            <tr><td>${escapeHtml(item.date || '—')}</td><td>—</td><td>${formatUploadNumber(item.actual_after)}</td><td><strong>${formatUploadNumber(item.actual_after)}</strong></td><td><span style="color:#6ee7b7;">Ngày mới</span></td></tr>`).join('');
+            <tr><td>${escapeHtml(item.date || '—')}</td><td>—</td><td>${formatUploadNumber(item.actual_after)}</td><td><strong>${formatUploadNumber(item.actual_after)}</strong></td><td><span style="color:var(--success-text-2);">Ngày mới</span></td></tr>`).join('');
         const allChangeRows = addedRows + conflictRows;
         const unchangedDates = Array.isArray(comparison.unchanged_dates) ? comparison.unchanged_dates : [];
         const policyLabel = comparison.conflict_policy === 'use_uploaded' ? 'Sử dụng giá trị upload' : 'Giữ dữ liệu hiện tại';
@@ -2068,17 +2150,17 @@ async function viewImportLog(importId) {
             </div>
             <p style="font-size:10px;color:var(--text-muted);line-height:1.5;margin:12px 0 0;">${escapeHtml(operator.note || 'Tên người thực hiện chưa được xác thực bởi hệ thống đăng nhập.')}</p>
             ${allChangeRows ? `
-                <h4 style="font-size:12px;color:#e5e7eb;margin:17px 0 7px;">Chi tiết ngày được thêm hoặc xử lý xung đột</h4>
-                <div class="import-log-detail-table-wrap"><table class="import-log-detail-table"><thead><tr><th>Ngày</th><th>Actual trước</th><th>Actual upload</th><th>Actual sau</th><th>Xử lý</th></tr></thead><tbody>${allChangeRows}</tbody></table></div>` : '<p style="font-size:11px;color:#93c5fd;margin-top:15px;">Không có ngày nào được thêm hoặc thay đổi.</p>'}
-            <details style="margin-top:14px;color:#9ca3af;font-size:10px;">
-                <summary style="cursor:pointer;color:#93c5fd;">Thông tin kiểm chứng (SHA-256)</summary>
+                <h4 style="font-size:12px;color:var(--text-body);margin:17px 0 7px;">Chi tiết ngày được thêm hoặc xử lý xung đột</h4>
+                <div class="import-log-detail-table-wrap"><table class="import-log-detail-table"><thead><tr><th>Ngày</th><th>Actual trước</th><th>Actual upload</th><th>Actual sau</th><th>Xử lý</th></tr></thead><tbody>${allChangeRows}</tbody></table></div>` : '<p style="font-size:11px;color:var(--primary-text-2);margin-top:15px;">Không có ngày nào được thêm hoặc thay đổi.</p>'}
+            <details style="margin-top:14px;color:var(--text-muted);font-size:10px;">
+                <summary style="cursor:pointer;color:var(--primary-text-2);">Thông tin kiểm chứng (SHA-256)</summary>
                 <p style="overflow-wrap:anywhere;">File gốc: ${escapeHtml(source.source_file_sha256 || '—')}</p>
                 <p style="overflow-wrap:anywhere;">Dữ liệu chuẩn hóa: ${escapeHtml(source.canonical_upload_sha256 || '—')}</p>
                 <p style="overflow-wrap:anywhere;">History trước: ${escapeHtml(history.sha256_before || '—')}</p>
                 <p style="overflow-wrap:anywhere;">History sau: ${escapeHtml(history.sha256_after || '—')}</p>
             </details>
-            ${unchangedDates.length ? `<details style="margin-top:10px;color:#9ca3af;font-size:10px;"><summary style="cursor:pointer;color:#93c5fd;">Xem ${unchangedDates.length} ngày Actual giống nhau đã bỏ qua</summary><p style="line-height:1.7;overflow-wrap:anywhere;">${unchangedDates.map(escapeHtml).join(' · ')}</p></details>` : ''}
-            ${validationWarnings.length ? `<details style="margin-top:10px;color:#9ca3af;font-size:10px;"><summary style="cursor:pointer;color:#fbbf24;">Cảnh báo tại thời điểm nhập (${validationWarnings.length})</summary><ul style="padding-left:18px;line-height:1.6;">${validationWarnings.map(item => `<li>${escapeHtml(String(item))}</li>`).join('')}</ul></details>` : ''}
+            ${unchangedDates.length ? `<details style="margin-top:10px;color:var(--text-muted);font-size:10px;"><summary style="cursor:pointer;color:var(--primary-text-2);">Xem ${unchangedDates.length} ngày Actual giống nhau đã bỏ qua</summary><p style="line-height:1.7;overflow-wrap:anywhere;">${unchangedDates.map(escapeHtml).join(' · ')}</p></details>` : ''}
+            ${validationWarnings.length ? `<details style="margin-top:10px;color:var(--text-muted);font-size:10px;"><summary style="cursor:pointer;color:var(--warning-text);">Cảnh báo tại thời điểm nhập (${validationWarnings.length})</summary><ul style="padding-left:18px;line-height:1.6;">${validationWarnings.map(item => `<li>${escapeHtml(String(item))}</li>`).join('')}</ul></details>` : ''}
         `;
         if (!dialog.open) dialog.showModal();
         if (window.lucide) lucide.createIcons();
@@ -2167,8 +2249,8 @@ async function loadForecastRuns() {
                 ? `${run.evaluated_days}/${run.forecast_days} ngày · MAE ${Number(run.evaluation_mae).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} · WAPE ${run.evaluation_wape_pct === null ? "—" : `${Number(run.evaluation_wape_pct).toFixed(2)}%`}`
                 : `Chưa có actual (0/${run.forecast_days} ngày)`;
             const provenanceBadge = run.training_provenance_verified
-                ? '<span style="color:#34d399;">Đã xác minh cutoff train</span>'
-                : '<span style="color:#fbbf24;">Chưa xác minh cutoff train</span>';
+                ? '<span style="color:var(--success-text);">Đã xác minh cutoff train</span>'
+                : '<span style="color:var(--warning-text);">Chưa xác minh cutoff train</span>';
             tr.innerHTML = `
                 <td style="padding:10px 12px; min-width:135px;">
                     <strong>${escapeHtml(createdAt)}</strong>
@@ -2344,6 +2426,7 @@ function renderDynamicFilters(availableMonths, selectedMonthValue) {
 
 // Hàm tính oán và vẽ thước đo áp lưc
 let stressGaugeChart = null;
+let lastStressGaugeState = null;
 
 // Hàm nội suy phân mảnh tính toán Chỉ số áp lực phần trăm
 function calculateStressIndex(v, thresholds) {
@@ -2351,27 +2434,28 @@ function calculateStressIndex(v, thresholds) {
     const t_low = (thresholds && thresholds.low !== undefined) ? thresholds.low : 2000;
     const t_warn = (thresholds && thresholds.warning !== undefined) ? thresholds.warning : 5000;
     const t_emerg = (thresholds && thresholds.emergency !== undefined) ? thresholds.emergency : 5500;
+    const palette = currentChartTheme();
     
     let pct = 0;
     let statusText = "";
-    let color = "#10b981"; // Màu xanh lục
+    let color = palette.gaugeLow; // Màu xanh lục
     
     if (v <= t_low) {
         pct = Math.round((v / t_low) * 30);
         statusText = "🟢 Tải thấp - Sảnh thông thoáng";
-        color = "#10b981";
+        color = palette.gaugeLow;
     } else if (v <= t_warn) {
         pct = Math.round(30 + ((v - t_low) / (t_warn - t_low)) * 45);
         statusText = "🟡 Bình thường - Vận hành tiêu chuẩn";
-        color = "#fbbf24"; // Màu vàng
+        color = palette.gaugeNormal; // Màu vàng
     } else if (v <= t_emerg) {
         pct = Math.round(75 + ((v - t_warn) / (t_emerg - t_warn)) * 20);
         statusText = "🟠 Tải cao - Sảnh bận rộn";
-        color = "#f97316"; // Màu cam sảnh bận
+        color = palette.gaugeHigh; // Màu cam sảnh bận
     } else {
         pct = Math.round(Math.min(100, 95 + ((v - t_emerg) / (t_emerg * 0.2)) * 5));
         statusText = "🚨 Báo động - Sảnh quá tải cực đoan!";
-        color = "#ef4444"; // Màu đỏ quá tải
+        color = palette.gaugeEmergency; // Màu đỏ quá tải
     }
     
     return { pct, statusText, color };
@@ -2379,6 +2463,8 @@ function calculateStressIndex(v, thresholds) {
 
 // Hàm vẽ/Cập nhật Thước đo Áp lực sảnh khám
 function renderStressGauge(value, dateLabel, thresholds) {
+    lastStressGaugeState = { value, dateLabel, thresholds };
+    const palette = currentChartTheme();
     const { pct, statusText, color } = calculateStressIndex(value, thresholds);
     
     // Cập nhật các thẻ nhãn chữ bên dưới thước đo
@@ -2386,7 +2472,7 @@ function renderStressGauge(value, dateLabel, thresholds) {
     const statusEl = document.getElementById('gauge-status-label');
     statusEl.textContent = statusText;
     statusEl.style.color = color;
-    document.getElementById('gauge-value-label').innerHTML = `Dự kiến: <strong style="color: white;">${Math.round(value).toLocaleString('vi-VN')}</strong> ca`;
+    document.getElementById('gauge-value-label').innerHTML = `Dự kiến: <strong style="color: var(--text-strong);">${Math.round(value).toLocaleString('vi-VN')}</strong> ca`;
 
     const options = {
         series: [pct],
@@ -2400,7 +2486,7 @@ function renderStressGauge(value, dateLabel, thresholds) {
                 startAngle: -90,
                 endAngle: 90,
                 track: {
-                    background: "rgba(255, 255, 255, 0.05)",
+                    background: palette.gaugeTrack,
                     strokeWidth: '85%',
                     margin: 0
                 },
@@ -2411,7 +2497,7 @@ function renderStressGauge(value, dateLabel, thresholds) {
                         fontSize: '18px',
                         fontWeight: '700',
                         fontFamily: 'Outfit, sans-serif',
-                        color: '#ffffff',
+                        color: palette.gaugeValue,
                         formatter: function (val) {
                             return val + "%";
                         }
@@ -2468,20 +2554,16 @@ const analyticsCharts = {};
 
 let analyticsInitialized = false;
 let analyticsRequestSequence = 0;
+let lastAnalyticsData = null;
 
 const ANALYTICS_UNKNOWN_GROUPS = [
     "Chưa phân loại",
     "Cần xác minh"
 ];
 
-const ANALYTICS_CHART_COLORS = [
-    "#3b82f6",
-    "#10b981",
-    "#f59e0b",
-    "#a78bfa",
-    "#f472b6",
-    "#22d3ee"
-];
+function analyticsChartColors() {
+    return currentChartTheme().analyticsColors;
+}
 
 function analyticsFormatNumber(value) {
     const number = Number(value);
@@ -2629,11 +2711,12 @@ function analyticsRenderChart(
 
 
 function analyticsBaseChartOptions(height = 320) {
+    const palette = currentChartTheme();
     return {
         chart: {
             height,
             background: "transparent",
-            foreColor: "#9ca3af",
+            foreColor: palette.foreColor,
             toolbar: {
                 show: true
             },
@@ -2643,13 +2726,13 @@ function analyticsBaseChartOptions(height = 320) {
             }
         },
         theme: {
-            mode: "dark"
+            mode: palette.chartMode
         },
         tooltip: {
-            theme: "dark"
+            theme: palette.tooltipTheme
         },
         grid: {
-            borderColor: "rgba(255,255,255,0.07)"
+            borderColor: palette.gridBorderStrong
         },
         noData: {
             text: "Không có dữ liệu"
@@ -2681,6 +2764,7 @@ function renderAnalyticsSpecialtyChart(summary) {
         return;
     }
 
+    const analyticsPalette = currentChartTheme();
     const options = {
         ...analyticsBaseChartOptions(
             Math.max(320, rows.length * 34)
@@ -2694,7 +2778,7 @@ function renderAnalyticsSpecialtyChart(summary) {
             name: "Lượt khám",
             data: rows.map(row => Number(row.tong_luot) || 0)
         }],
-        colors: ["#3b82f6"],
+        colors: [analyticsPalette.analyticsColors[0]],
         plotOptions: {
             bar: {
                 horizontal: true,
@@ -2721,7 +2805,7 @@ function renderAnalyticsSpecialtyChart(summary) {
             show: false
         },
         tooltip: {
-            theme: "dark",
+            theme: analyticsPalette.tooltipTheme,
             y: {
                 formatter: value =>
                     `${analyticsFormatNumber(value)} lượt`
@@ -2774,6 +2858,7 @@ function renderAnalyticsMonthlyChart(summary, monthlyData) {
         );
     });
 
+    const analyticsPalette = currentChartTheme();
     const series = topGroups.map((group, index) => ({
         name: group,
         data: months.map(month => {
@@ -2784,8 +2869,8 @@ function renderAnalyticsMonthlyChart(summary, monthlyData) {
                 ? lookup.get(key)
                 : null;
         }),
-        color: ANALYTICS_CHART_COLORS[
-            index % ANALYTICS_CHART_COLORS.length
+        color: analyticsPalette.analyticsColors[
+            index % analyticsPalette.analyticsColors.length
         ]
     }));
 
@@ -2828,7 +2913,7 @@ function renderAnalyticsMonthlyChart(summary, monthlyData) {
             fontSize: "11px"
         },
         tooltip: {
-            theme: "dark",
+            theme: analyticsPalette.tooltipTheme,
             shared: true,
             y: {
                 formatter: value =>
@@ -2890,12 +2975,15 @@ function renderAnalyticsShiftChart(summary, shiftData) {
         );
     });
 
+    const analyticsPalette = currentChartTheme();
     const series = shifts.map((shift, index) => ({
         name: shift,
         data: topGroups.map(group => {
             return lookup.get(`${group}|||${shift}`) || 0;
         }),
-        color: index === 0 ? "#3b82f6" : "#f59e0b"
+        color: index === 0
+            ? analyticsPalette.analyticsShiftColors[0]
+            : analyticsPalette.analyticsShiftColors[1]
     }));
 
     const options = {
@@ -2934,7 +3022,7 @@ function renderAnalyticsShiftChart(summary, shiftData) {
             position: "bottom"
         },
         tooltip: {
-            theme: "dark",
+            theme: analyticsPalette.tooltipTheme,
             y: {
                 formatter: value =>
                     `${analyticsFormatNumber(value)} lượt`
@@ -2980,6 +3068,7 @@ function renderAnalyticsTypeChart(typeData) {
         return;
     }
 
+    const analyticsPalette = currentChartTheme();
     const options = {
         ...analyticsBaseChartOptions(340),
         chart: {
@@ -2989,7 +3078,7 @@ function renderAnalyticsTypeChart(typeData) {
         },
         series: entries.map(([, value]) => value),
         labels: entries.map(([name]) => name),
-        colors: ["#3b82f6", "#10b981", "#f59e0b", "#a78bfa"],
+        colors: analyticsPalette.analyticsTypeColors,
         dataLabels: {
             enabled: true,
             formatter: function (percent) {
@@ -3008,7 +3097,7 @@ function renderAnalyticsTypeChart(typeData) {
             }
         },
         tooltip: {
-            theme: "dark",
+            theme: analyticsPalette.tooltipTheme,
             y: {
                 formatter: value =>
                     `${analyticsFormatNumber(value)} lượt`
@@ -3267,6 +3356,8 @@ async function loadAnalyticsDashboard() {
             data.room_summary
         );
 
+        lastAnalyticsData = data;
+
         const meta = data.meta || {};
 
         analyticsSetStatus(
@@ -3410,6 +3501,38 @@ function initializeAnalyticsDashboard() {
 
     loadAnalyticsDashboard();
 }
+
+// Đổi giao diện Dark/Light: vẽ lại các biểu đồ ApexCharts bằng bảng màu mới
+// (không gọi lại API, không đổi dữ liệu/lựa chọn của người dùng).
+function refreshChartsForTheme() {
+    if (forecastData && Array.isArray(forecastData.chart_data)) {
+        renderMainChart(forecastData.chart_data, forecastData.zoom_start, forecastData.zoom_end);
+    }
+    if (forecastData && Array.isArray(forecastData.feature_importance)) {
+        renderFeatureImportance(forecastData.feature_importance);
+    }
+    if (lastStressGaugeState) {
+        renderStressGauge(
+            lastStressGaugeState.value,
+            lastStressGaugeState.dateLabel,
+            lastStressGaugeState.thresholds
+        );
+    }
+    if (lastAnalyticsData) {
+        renderAnalyticsSpecialtyChart(lastAnalyticsData.specialty_summary);
+        renderAnalyticsMonthlyChart(
+            lastAnalyticsData.specialty_summary,
+            lastAnalyticsData.monthly_trend
+        );
+        renderAnalyticsShiftChart(
+            lastAnalyticsData.specialty_summary,
+            lastAnalyticsData.shift_summary
+        );
+        renderAnalyticsTypeChart(lastAnalyticsData.type_summary);
+    }
+}
+
+document.addEventListener("hosp:themechange", refreshChartsForTheme);
 
 // ==========================================================
 // T3 — Self-service Account UI (PLAN-UI-ACCOUNT-ONBOARDING v1.0)

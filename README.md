@@ -200,6 +200,7 @@ model/                  # historical_data.csv + các bundle .pkl + active_model.
                         # + forecast_runs/ + import_logs/ (audit vận hành)
 data/                   # analytics_detail.csv + clinic_mapping.csv (module Analytics)
 ops/                    # pg_tool.py + backup-db.cmd/restore-db.cmd + README-BACKUP/ENV
+docs/                   # Ghi chú thiết kế/kế hoạch phát triển (không bắt buộc khi chạy)
 ```
 
 ---
@@ -224,7 +225,8 @@ python -m pytest platform_core/tests -q
   tháng) sau khi có dữ liệu mới, đánh giá MAE/WAPE của Challenger trước khi kích hoạt, ưu tiên
   phiên bản model huấn luyện từ dữ liệu mới nhất.
 - **Sao lưu thư mục `model/`** định kỳ (chứa toàn bộ registry + dữ liệu lịch sử).
-
+- Các thư mục `model/` và `data/` **không nằm trong git** (chứa dữ liệu vận hành) — khi bàn
+  giao/di chuyển máy, copy thủ công theo bảng ở mục 5.
 
 ---
 

@@ -5,6 +5,21 @@
    admin.css chỉ bổ sung layout/component riêng của trang quản trị.
    KHÔNG tạo bảng màu mới; KHÔNG đụng nghiệp vụ/RBAC. */
 
+/* Token riêng cho vài giá trị admin chưa có trong style.css — dark giữ đúng
+   màu gốc, light ghi đè để đủ tương phản trên máy chiếu. */
+:root {
+  --admin-back-hover-border: rgba(147, 197, 253, .35);
+  --admin-dialog-backdrop: rgba(2, 6, 23, .76);
+  --admin-dialog-backdrop-blur: blur(3px);
+  --admin-row-error-bg: rgba(248, 113, 113, .08);
+}
+html[data-theme="light"] {
+  --admin-back-hover-border: #1d4ed8;
+  --admin-dialog-backdrop: rgba(15, 23, 42, .45);
+  --admin-dialog-backdrop-blur: none;
+  --admin-row-error-bg: #fef2f2;
+}
+
 /* ---------- Layout trang ---------- */
 .admin-page {
   max-width: 1440px;
@@ -20,10 +35,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  background: linear-gradient(135deg, #111827 0%, #030712 100%);
+  background: var(--header-bg);
   padding: 18px 24px;
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, .05);
+  border: 1px solid var(--border-hairline);
   box-shadow: var(--shadow-md);
 }
 .admin-header-left {
@@ -31,6 +46,13 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
+}
+.admin-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .admin-header-ico {
   display: flex;
@@ -41,7 +63,7 @@
   flex: none;
   border-radius: var(--radius-md);
   background: var(--primary-light);
-  color: #60a5fa;
+  color: var(--primary-text);
 }
 .admin-header-ico svg { width: 21px; height: 21px; }
 .admin-header h1 {
@@ -49,12 +71,12 @@
   font-weight: 800;
   letter-spacing: -.4px;
   margin: 0;
-  background: linear-gradient(135deg, #ffffff 0%, #93c5fd 100%);
+  background: var(--title-gradient);
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 .admin-header .admin-header-sub {
-  color: #60a5fa;
+  color: var(--primary-text);
   font-size: 12px;
   font-weight: 500;
   margin-top: 2px;
@@ -66,21 +88,21 @@
   padding: 9px 14px;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  color: #93c5fd;
+  color: var(--primary-text-2);
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
   transition: background .15s, border-color .15s;
   white-space: nowrap;
 }
-.admin-back-link:hover { background: rgba(59, 130, 246, .08); border-color: rgba(147, 197, 253, .35); }
+.admin-back-link:hover { background: var(--primary-hover-soft); border-color: var(--admin-back-hover-border); }
 .admin-back-link svg { width: 14px; height: 14px; }
 
 /* ---------- Tabs (segmented control cùng họ dashboard) ---------- */
 .admin-tabs {
   display: flex;
   gap: 6px;
-  background: #111827;
+  background: var(--panel-bg);
   padding: 4px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
@@ -105,18 +127,18 @@
   white-space: nowrap;
 }
 .admin-tab svg { width: 14px; height: 14px; }
-.admin-tab:hover { color: #d1d5db; }
+.admin-tab:hover { color: var(--text-secondary); }
 .admin-tab[aria-selected="true"] {
   background: var(--primary);
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(59, 130, 246, .4);
+  color: var(--text-on-accent);
+  box-shadow: var(--primary-shadow);
 }
 
 /* ---------- Panel chính ---------- */
 .admin-panel {
   background: var(--card-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: var(--card-blur);
+  -webkit-backdrop-filter: var(--card-blur);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
@@ -152,7 +174,7 @@
   padding: 9px 12px;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
-  background: #111827;
+  background: var(--panel-bg);
   color: var(--text-main);
   font-family: inherit;
   font-size: 12.5px;
@@ -162,15 +184,15 @@
 .admin-input:focus,
 .admin-select:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, .25);
+  box-shadow: var(--focus-ring);
 }
-.admin-select option { color: #f3f4f6; background: #111827; }
+.admin-select option { color: var(--text-main); background: var(--panel-bg); }
 
 .btn-act {
   padding: 8px 14px;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, .04);
+  background: var(--surface-control);
   color: var(--text-main);
   cursor: pointer;
   font-family: inherit;
@@ -179,20 +201,20 @@
   transition: background .15s, border-color .15s;
   white-space: nowrap;
 }
-.btn-act:hover:not([disabled]) { background: rgba(59, 130, 246, .1); border-color: rgba(59, 130, 246, .35); }
+.btn-act:hover:not([disabled]) { background: var(--primary-hover-bg); border-color: var(--primary-border); }
 .btn-act.primary {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(59, 130, 246, .4);
+  color: var(--text-on-accent);
+  box-shadow: var(--primary-shadow);
 }
-.btn-act.primary:hover:not([disabled]) { background: #2f6fe0; }
+.btn-act.primary:hover:not([disabled]) { background: var(--primary-hover); }
 .btn-act.danger {
-  color: #f87171;
-  border-color: rgba(239, 68, 68, .4);
+  color: var(--danger-text);
+  border-color: var(--danger-border);
   background: transparent;
 }
-.btn-act.danger:hover:not([disabled]) { background: rgba(239, 68, 68, .08); border-color: rgba(239, 68, 68, .6); }
+.btn-act.danger:hover:not([disabled]) { background: var(--danger-surface); border-color: var(--danger-border-strong); }
 .btn-act[disabled] { opacity: .45; cursor: not-allowed; }
 
 /* ---------- Bảng ---------- */
@@ -215,18 +237,18 @@ table.admin-table th {
   text-transform: uppercase;
   font-size: 10.5px;
   letter-spacing: .6px;
-  background: rgba(255, 255, 255, .02);
+  background: var(--surface-2);
   white-space: nowrap;
 }
 table.admin-table td {
   padding: 11px 13px;
-  border-bottom: 1px solid rgba(255, 255, 255, .04);
-  color: #e5e7eb;
+  border-bottom: 1px solid var(--border-faint);
+  color: var(--text-body);
   vertical-align: top;
 }
 table.admin-table tbody tr:last-child td { border-bottom: none; }
-table.admin-table tbody tr:hover td { background: rgba(59, 130, 246, .05); }
-.td-strong { font-weight: 600; color: #fff; }
+table.admin-table tbody tr:hover td { background: var(--primary-row-hover-soft); }
+.td-strong { font-weight: 600; color: var(--text-strong); }
 .td-muted { color: var(--text-muted); }
 .td-nowrap { white-space: nowrap; }
 .td-actions { text-align: right; white-space: nowrap; }
@@ -243,11 +265,11 @@ table.admin-table tbody tr:hover td { background: rgba(59, 130, 246, .05); }
   text-align: center;
   white-space: nowrap;
 }
-.admin-badge-active { background: var(--success-light); color: #34d399; }
-.admin-badge-disabled { background: var(--danger-light); color: #f87171; }
-.admin-badge-locked { background: var(--warning-light); color: #fbbf24; }
-.admin-badge-pending { background: var(--primary-light); color: #93c5fd; } /* dùng cho T6 */
-.admin-badge-current { background: var(--primary-light); color: #93c5fd; }
+.admin-badge-active { background: var(--success-light); color: var(--success-text); }
+.admin-badge-disabled { background: var(--danger-light); color: var(--danger-text); }
+.admin-badge-locked { background: var(--warning-light); color: var(--warning-text); }
+.admin-badge-pending { background: var(--primary-light); color: var(--primary-text-2); } /* dùng cho T6 */
+.admin-badge-current { background: var(--primary-light); color: var(--primary-text-2); }
 
 /* ---------- Pager ---------- */
 .admin-pager {
@@ -262,8 +284,8 @@ table.admin-table tbody tr:hover td { background: rgba(59, 130, 246, .05); }
 /* ---------- Dialog ---------- */
 dialog.admin-dialog {
   background: var(--card-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: var(--card-blur);
+  -webkit-backdrop-filter: var(--card-blur);
   color: var(--text-main);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
@@ -272,12 +294,12 @@ dialog.admin-dialog {
   min-width: 380px;
   max-width: min(720px, calc(100vw - 28px));
 }
-dialog.admin-dialog::backdrop { background: rgba(2, 6, 23, .76); backdrop-filter: blur(3px); }
+dialog.admin-dialog::backdrop { background: var(--admin-dialog-backdrop); backdrop-filter: var(--admin-dialog-backdrop-blur); -webkit-backdrop-filter: var(--admin-dialog-backdrop-blur); }
 dialog.admin-dialog h3 {
   margin: 0 0 6px;
   font-size: 16px;
   font-weight: 700;
-  color: #fff;
+  color: var(--text-strong);
 }
 dialog.admin-dialog h3 .dlg-sub { color: var(--text-muted); font-weight: 400; }
 dialog.admin-dialog .dlg-hint {
@@ -329,18 +351,18 @@ dialog.admin-dialog legend {
   margin-top: 18px;
 }
 .form-actions .btn-act { padding: 9px 16px; }
-.error-text { color: #f87171; font-size: 12px; margin-top: 10px; white-space: pre-wrap; }
-.ok-text { color: #34d399; font-size: 12px; margin-top: 10px; word-break: break-all; }
+.error-text { color: var(--danger-text); font-size: 12px; margin-top: 10px; white-space: pre-wrap; }
+.ok-text { color: var(--success-text); font-size: 12px; margin-top: 10px; word-break: break-all; }
 
 /* Khối URL một-lần (reset token) */
 .one-time-url {
   padding: 11px;
-  background: #111827;
-  border: 1px solid rgba(59, 130, 246, .35);
+  background: var(--panel-bg);
+  border: 1px solid var(--primary-border);
   border-radius: var(--radius-sm);
   font-family: ui-monospace, monospace;
   font-size: 11.5px;
-  color: #93c5fd;
+  color: var(--primary-text-2);
   word-break: break-all;
 }
 
@@ -356,8 +378,8 @@ dialog.admin-dialog legend {
 .detail-full {
   font-family: ui-monospace, monospace;
   font-size: 11px;
-  color: #e5e7eb;
-  background: #111827;
+  color: var(--text-body);
+  background: var(--panel-bg);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   padding: 12px;
@@ -393,20 +415,20 @@ dialog.admin-dialog.admin-dialog-wide { max-width: min(880px, calc(100vw - 28px)
   margin: 8px 0 4px;
 }
 .import-stat {
-  background: #111827;
+  background: var(--panel-bg);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   padding: 7px 14px;
   min-width: 86px;
   text-align: center;
 }
-.import-stat-value { font-size: 16px; font-weight: 700; color: #fff; }
+.import-stat-value { font-size: 16px; font-weight: 700; color: var(--text-strong); }
 .import-stat-label { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; }
 .import-preview-wrap { max-height: 320px; overflow: auto; margin-top: 8px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
 .import-table th, .import-table td { font-size: 12px; padding: 7px 10px; }
-.import-row-error { background: rgba(248, 113, 113, .08); }
-.import-row-error td.td-strong { color: #f87171; }
-.import-cell-error { color: #f87171; font-size: 11.5px; line-height: 1.45; }
+.import-row-error { background: var(--admin-row-error-bg); }
+.import-row-error td.td-strong { color: var(--danger-text); }
+.import-cell-error { color: var(--danger-text); font-size: 11.5px; line-height: 1.45; }
 .import-result-hint { margin-top: 12px; }
 .import-result-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .import-url-cell { max-width: 340px; }
@@ -415,6 +437,7 @@ dialog.admin-dialog.admin-dialog-wide { max-width: min(880px, calc(100vw - 28px)
 /* ---------- Responsive ---------- */
 @media (max-width: 992px) {
   .admin-header { flex-direction: column; align-items: flex-start; padding: 18px; }
+  .admin-header-right { justify-content: flex-start; }
   .admin-toolbar .admin-input,
   .admin-toolbar .admin-select { min-width: 140px; }
 }
@@ -428,4 +451,13 @@ dialog.admin-dialog.admin-dialog-wide { max-width: min(880px, calc(100vw - 28px)
   .td-actions { text-align: left; }
   .td-actions .btn-act { margin: 3px 6px 0 0; }
   dialog.admin-dialog { min-width: 0; width: calc(100vw - 28px); }
+}
+
+/* ---------- Theme toggle trong header admin ---------- */
+.admin-header-right .theme-toggle {
+  flex: none;
+}
+@media (max-width: 640px) {
+  .admin-header-right { width: 100%; }
+  .admin-header-right .theme-toggle { flex: none; }
 }
